@@ -147,6 +147,35 @@ function quader(x1, x2, y1, y2, h1, h2, m) {
   k.position.copy(welt((x1 + x2) / 2, (y1 + y2) / 2, (h1 + h2) / 2));
   szene.add(k); return k;
 }
+// Bauteile, zu denen beim Überfahren mit der Maus eine Info erscheint
+const bauteile = [];
+function bauteil(teile, titel, text) {
+  (Array.isArray(teile) ? teile : [teile]).forEach((t) => { t.userData.bauteil = { titel, text }; bauteile.push(t); });
+}
+const INFO = {
+  usb: ["USB-B-Buchse", "Stromversorgung (5 V) und Datenverbindung zum PC. Darüber wird das Programm hochgeladen und der serielle Monitor betrieben."],
+  hohl: ["Hohlbuchse (Netzteil)", "Externe Versorgung mit 7 … 12 V Gleichspannung, Pluspol innen. Der Spannungsregler macht daraus 5 V."],
+  elko: ["Elektrolytkondensator (47 µF)", "Glättet die Versorgungsspannung vor und hinter dem Spannungsregler und puffert kurze Stromspitzen."],
+  regler: ["Spannungsregler 5 V (NCP1117)", "Linearregler: macht aus der Spannung der Hohlbuchse stabile 5 V. Überschüssige Spannung wird zu Wärme – bei 12 V und viel Last wird er heiß."],
+  regler33: ["Spannungsregler 3,3 V (LP2985)", "Erzeugt die 3,3 V am Pin 3V3, höchstens 50 mA."],
+  quarz: ["Schwingquarz 16 MHz", "Taktgeber für den USB-Seriell-Wandler ATmega16U2. USB braucht einen sehr genauen Takt."],
+  wandler: ["USB-Seriell-Wandler (ATmega16U2)", "Eigener kleiner Mikrocontroller: übersetzt USB vom PC in die serielle Schnittstelle (UART) an D0/D1 des ATmega328P."],
+  resonator: ["Keramikresonator 16 MHz", "Taktgeber des ATmega328P: 16 Millionen Takte pro Sekunde. Etwas ungenauer als ein Quarz, aber günstig und klein."],
+  reset: ["Reset-Taster", "Startet das Programm neu, indem er den RESET-Pin des ATmega328P kurz auf GND zieht. Das Programm bleibt gespeichert."],
+  icsp2: ["ICSP-Stecker des ATmega16U2", "Zum Programmieren des USB-Seriell-Wandlers – im Unterricht praktisch nie gebraucht."],
+  icsp: ["ICSP-Stecker des ATmega328P", "In-Circuit Serial Programming: Programmieren über SPI ohne Bootloader, z. B. mit einem zweiten Arduino als Programmer."],
+  L: ["LED „L“", "Hängt an D13 (über einen Verstärker). Leuchtet, wenn D13 als Ausgang HIGH ist – die Blink-LED."],
+  TX: ["LED „TX“", "Blinkt, wenn Daten vom Arduino zum PC gesendet werden (Serial.print, Hochladen)."],
+  RX: ["LED „RX“", "Blinkt, wenn Daten vom PC beim Arduino ankommen."],
+  ON: ["LED „ON“", "Betriebsanzeige: leuchtet, sobald das Board mit 5 V versorgt ist."],
+  sockel: ["IC-Sockel", "Hält den ATmega328P. So kann der Chip bei einem Defekt einfach getauscht oder in eine eigene Schaltung gesetzt werden."],
+  chip: ["Mikrocontroller ATmega328P", "Das Herz des Uno: 8-Bit-AVR, 16 MHz, 32 KB Flash für das Programm, 2 KB SRAM, 1 KB EEPROM. Hier läuft dein Sketch."],
+  bein: ["Anschlussbeinchen des ATmega328P", "28 Beinchen (DIP-28). Den Weg vom Arduino-Pin zum Beinchen zeigt die leuchtende Linie, wenn ein Pin gewählt ist."],
+  leiste: ["Buchsenleiste", "Steckplätze für Jumperkabel und Shields. Die Löcher anklicken, um die Pins zu erkunden."],
+  sicherung: ["Rückstellende Sicherung (500 mA)", "Polyfuse: schützt den USB-Anschluss des PCs vor Kurzschluss und Überlast. Kühlt sie ab, leitet sie wieder."],
+  diode: ["Verpolschutzdiode (M7)", "Lässt Strom von der Hohlbuchse nur in die richtige Richtung durch – schützt bei falsch gepoltem Netzteil."],
+  opv: ["Operationsverstärker (LMV358)", "Schaltet automatisch zwischen USB- und Netzteil-Versorgung um und treibt die LED „L“, damit D13 kaum belastet wird."],
+};
 
 const platine = new THREE.Mesh(new THREE.BoxGeometry(BREITE * S, 1.6 * S, TIEFE * S), [
   mat(0x0a5562), mat(0x0a5562), mat(0x0f7e8f, { map: platinenTextur(), roughness: 0.55 }), mat(0x07343c), mat(0x0a5562), mat(0x0a5562),
@@ -155,35 +184,38 @@ platine.position.y = -0.8 * S;
 szene.add(platine);
 
 // USB-B-Buchse, Hohlbuchse, Bauteile
-quader(-6.35, 9.9, 31.5, 43.5, 0, 10.9, METALL);
-quader(-6.45, -5.0, 34.0, 41.0, 2.5, 8.4, SCHWARZ);
-quader(-1.9, 12.4, 3.3, 12.2, 0, 10.9, SCHWARZ);
+bauteil([quader(-6.35, 9.9, 31.5, 43.5, 0, 10.9, METALL), quader(-6.45, -5.0, 34.0, 41.0, 2.5, 8.4, SCHWARZ)], ...INFO.usb);
+bauteil(quader(-1.9, 12.4, 3.3, 12.2, 0, 10.9, SCHWARZ), ...INFO.hohl);
 { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.05, 24), mat(0x050505)); r.rotation.z = Math.PI / 2;
-  r.position.copy(welt(-1.95, 7.75, 6.3)); szene.add(r);
+  r.position.copy(welt(-1.95, 7.75, 6.3)); szene.add(r); bauteil(r, ...INFO.hohl);
   const st = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 16), METALL); st.rotation.z = Math.PI / 2;
   st.position.copy(welt(-2.0, 7.75, 6.3)); szene.add(st); }
 [[17.5, 6.5], [23.0, 6.5]].forEach(([x, y]) => {            // Elkos
   const e = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.62, 28), mat(0x23262b, { roughness: 0.5 }));
   e.position.copy(welt(x, y, 3.1)); szene.add(e);
-  const d = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.02, 28), METALL); d.position.copy(welt(x, y, 6.25)); szene.add(d);
+  const d = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.02, 28), METALL); d.position.copy(welt(x, y, 6.25)); szene.add(d); bauteil([e, d], ...INFO.elko);
 });
-quader(8.5, 15.0, 15.5, 20.5, 0, 1.8, SCHWARZ); quader(9.5, 14.0, 20.5, 22.4, 0, 0.4, METALL);   // Spannungsregler
-quader(11.0, 20.5, 26.2, 30.6, 0, 3.6, METALL);                                                     // Quarz 16 MHz
-quader(16.5, 23.0, 33.0, 39.0, 0, 1.0, SCHWARZ);                                                    // ATmega16U2
-quader(22.0, 25.5, 25.6, 27.2, 0, 1.2, mat(0x2a6fdb));                                              // Resonator
-quader(2.6, 8.6, 45.8, 51.8, 0, 3.4, METALL);                                                       // Reset-Taster
-{ const k = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.12, 24), mat(0xc62c3b)); k.position.copy(welt(5.6, 48.8, 4.0)); szene.add(k); }
+bauteil([quader(8.5, 15.0, 15.5, 20.5, 0, 1.8, SCHWARZ), quader(9.5, 14.0, 20.5, 22.4, 0, 0.4, METALL)], ...INFO.regler);
+bauteil(quader(47.0, 49.6, 7.4, 9.0, 0, 1.0, SCHWARZ), ...INFO.regler33);
+bauteil(quader(15.5, 19.8, 12.6, 14.4, 0, 1.6, SCHWARZ), ...INFO.diode);
+bauteil(quader(11.0, 14.6, 44.0, 45.8, 0, 1.2, mat(0x2f8f3a)), ...INFO.sicherung);
+bauteil(quader(20.0, 23.2, 40.2, 42.6, 0, 1.1, SCHWARZ), ...INFO.opv);
+bauteil(quader(11.0, 20.5, 26.2, 30.6, 0, 3.6, METALL), ...INFO.quarz);                                                  // Quarz 16 MHz
+bauteil(quader(16.5, 23.0, 33.0, 39.0, 0, 1.0, SCHWARZ), ...INFO.wandler);                                                  // ATmega16U2
+bauteil(quader(22.0, 25.5, 25.6, 27.2, 0, 1.2, mat(0x2a6fdb)), ...INFO.resonator);                                            // Resonator
+bauteil(quader(2.6, 8.6, 45.8, 51.8, 0, 3.4, METALL), ...INFO.reset);                                                  // Reset-Taster
+{ const k = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.12, 24), mat(0xc62c3b)); k.position.copy(welt(5.6, 48.8, 4.0)); szene.add(k); bauteil(k, ...INFO.reset); }
 for (let i = 0; i < 6; i++) {                                                                       // ICSP des 16U2 (Deko)
   const x = 21.5 + (i % 2) * 2.54, y = 46.2 + Math.floor(i / 2) * 2.54;
-  quader(x - 1.27, x + 1.27, y - 1.27, y + 1.27, 0, 2.5, SCHWARZ);
-  quader(x - 0.32, x + 0.32, y - 0.32, y + 0.32, 2.5, 8.0, GOLD);
+  bauteil([quader(x - 1.27, x + 1.27, y - 1.27, y + 1.27, 0, 1.2, SCHWARZ),
+    quader(x - 0.32, x + 0.32, y - 0.32, y + 0.32, 1.2, 3.6, GOLD)], ...INFO.icsp2);
 }
 
 // LEDs
 const leds = {};
 [["L", 28.6, 45.4, 0xffc531], ["TX", 28.6, 41.8, 0xffc531], ["RX", 28.6, 39.6, 0xffc531], ["ON", 58.8, 36.0, 0x35ff6a]].forEach(([n, x, y, f]) => {
   const m = mat(0x8f8f86, { emissive: f, emissiveIntensity: 0, roughness: 0.3 });
-  quader(x - 0.9, x + 0.9, y - 0.5, y + 0.5, 0, 0.7, m);
+  bauteil(quader(x - 0.9, x + 0.9, y - 0.5, y + 0.5, 0, 0.7, m), ...INFO[n]);
   const licht = new THREE.PointLight(f, 0, 0.9); licht.position.copy(welt(x, y, 2)); szene.add(licht);
   leds[n] = { m, licht };
 });
@@ -192,7 +224,7 @@ ledSetzen("ON", true);
 
 // ATmega328P im Sockel
 const beine = {};
-quader(24.0, 61.2, CHIP_YM - 5.0, CHIP_YM + 5.0, 0, 3.0, mat(0x24272c));
+bauteil(quader(24.0, 61.2, CHIP_YM - 5.0, CHIP_YM + 5.0, 0, 3.0, mat(0x24272c)), ...INFO.sockel);
 {
   const c = document.createElement("canvas"); c.width = 1024; c.height = 208;
   const g = c.getContext("2d");
@@ -204,7 +236,7 @@ quader(24.0, 61.2, CHIP_YM - 5.0, CHIP_YM + 5.0, 0, 3.0, mat(0x24272c));
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const korpus = new THREE.Mesh(new THREE.BoxGeometry(35.6 * S, 3.3 * S, 7.0 * S),
     [SCHWARZ, SCHWARZ, mat(0x1b1d20, { map: t, roughness: 0.7 }), SCHWARZ, SCHWARZ, SCHWARZ]);
-  korpus.position.copy(welt(CHIP_X1 - 6.5 * 2.54, CHIP_YM, 3.0 + 0.6 + 1.65)); szene.add(korpus);
+  korpus.position.copy(welt(CHIP_X1 - 6.5 * 2.54, CHIP_YM, 3.0 + 0.6 + 1.65)); szene.add(korpus); bauteil(korpus, ...INFO.chip);
 }
 for (let n = 1; n <= 28; n++) {
   const z = chipBein(n), oben = z.y > CHIP_YM;
@@ -213,22 +245,23 @@ for (let n = 1; n <= 28; n++) {
   b.position.copy(welt(z.x, z.y + (oben ? -0.8 : 0.8), 4.6)); szene.add(b);
   const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.5 * S, 1.8 * S, 0.3 * S), m);
   b2.position.copy(welt(z.x, z.y, 3.8)); szene.add(b2);
+  bauteil([b, b2], INFO.bein[0] + " · Pin " + n, CHIP[n] + ". " + INFO.bein[1]);
   beine[n] = { m, pos: welt(z.x, z.y, 4.8) };
 }
 
 // Buchsenleisten mit anklickbaren Löchern, ICSP-Stecker mit Stiften
 const pickbar = [];
-const HOEHE_LEISTE = 8.5;
-function leiste(x1, x2, y) { quader(x1 - 1.27, x2 + 1.27, y - 1.27, y + 1.27, 0, HOEHE_LEISTE, SCHWARZ); }
+const HOEHE_LEISTE = 2.4;                      // bewusst flach, damit nichts verdeckt wird (echt: 8,5 mm)
+function leiste(x1, x2, y) { bauteil(quader(x1 - 1.27, x2 + 1.27, y - 1.27, y + 1.27, 0, HOEHE_LEISTE, SCHWARZ), ...INFO.leiste); }
 leiste(18.80, 41.66, 50.8); leiste(45.72, 63.50, 50.8); leiste(27.94, 45.72, 2.54); leiste(50.80, 63.50, 2.54);
-quader(62.6, 67.7, 22.8, 30.5, 0, 2.5, SCHWARZ);
+bauteil(quader(62.6, 67.7, 22.8, 30.5, 0, 1.2, SCHWARZ), ...INFO.icsp);
 PINS.forEach((p) => {
   const m = new THREE.MeshStandardMaterial({ color: 0x2a2e33, emissive: 0x000000, roughness: 0.5 });
   let mesh;
   if (p.icsp) {
-    mesh = new THREE.Mesh(new THREE.BoxGeometry(0.64 * S, 6 * S, 0.64 * S), m);
-    mesh.position.copy(welt(p.x, p.y, 5.5));
-    p.oben = welt(p.x, p.y, 8.6);
+    mesh = new THREE.Mesh(new THREE.BoxGeometry(0.64 * S, 2.4 * S, 0.64 * S), m);
+    mesh.position.copy(welt(p.x, p.y, 2.4));
+    p.oben = welt(p.x, p.y, 3.7);
     m.metalness = 0.8; m.roughness = 0.3;
   } else {
     mesh = new THREE.Mesh(new THREE.BoxGeometry(1.5 * S, 0.3 * S, 1.5 * S), m);
@@ -355,11 +388,17 @@ renderer.domElement.addEventListener("pointermove", (e) => {
   const p = treffer(e);
   if (p !== hoverPin) { hoverPin = p; alleFarben(); }
   renderer.domElement.style.cursor = p ? "pointer" : "";
-  if (p) {
+  const bt = p ? null : (strahl.intersectObjects(bauteile)[0] || {}).object;
+  if (!p) renderer.domElement.style.cursor = "";
+  if (p || bt) {
     const r = szeneEl.getBoundingClientRect();
     tooltip.hidden = false;
-    tooltip.innerHTML = `<b>${p.icsp ? "ICSP " + p.icsp + " · " : ""}${p.id}</b> ${p.alt}`;
-    tooltip.style.left = (e.clientX - r.left + 14) + "px"; tooltip.style.top = (e.clientY - r.top + 14) + "px";
+    tooltip.classList.toggle("bauteil", !p);
+    tooltip.innerHTML = p ? `<b>${p.icsp ? "ICSP " + p.icsp + " · " : ""}${p.id}</b> ${p.alt}`
+      : `<b>${bt.userData.bauteil.titel}</b><span>${bt.userData.bauteil.text}</span>`;
+    const x = e.clientX - r.left + 14, y = e.clientY - r.top + 14;
+    tooltip.style.left = Math.min(x, r.width - tooltip.offsetWidth - 8) + "px";
+    tooltip.style.top = (y + tooltip.offsetHeight > r.height - 8 ? e.clientY - r.top - tooltip.offsetHeight - 10 : y) + "px";
   } else tooltip.hidden = true;
 });
 renderer.domElement.addEventListener("pointerleave", () => { tooltip.hidden = true; hoverPin = null; alleFarben(); });
