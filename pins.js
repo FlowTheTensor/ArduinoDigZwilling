@@ -20,7 +20,7 @@ export const FAEHIGKEITEN = {
   pwm:     { name: "PWM",     farbe: "#ff3448", text: "Hardware-PWM: analogWrite(pin, 0…255) erzeugt ein Rechtecksignal mit einstellbarem Tastgrad." },
   int:     { name: "Interrupt", farbe: "#c77dff", text: "Externer Interrupt (INT0/INT1): attachInterrupt(digitalPinToInterrupt(pin), isr, modus)." },
   uart:    { name: "UART",    farbe: "#38c6ff", text: "Serielle Schnittstelle (RX/TX) – auch mit dem USB-Chip verbunden." },
-  i2c:     { name: "I²C",     farbe: "#4dd6c1", text: "I²C-Bus (TWI) mit SDA und SCL – Bibliothek Wire." },
+  i2c:     { name: "I²C",     farbe: "#6f86ff", text: "I²C-Bus (TWI) mit SDA und SCL – Bibliothek Wire." },
   spi:     { name: "SPI",     farbe: "#ff8fd0", text: "SPI-Bus mit MOSI, MISO, SCK, SS – Bibliothek SPI." },
   power:   { name: "Versorgung", farbe: "#8193a6", text: "Spannungsversorgung, Masse oder Referenz – kein programmierbarer Pin." },
 };

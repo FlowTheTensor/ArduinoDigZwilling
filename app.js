@@ -315,8 +315,11 @@ function alleFarben() {
     }
     if (bus && BUSSE[bus].pins.includes(p.key)) {
       const f = C(FAEHIGKEITEN[bus].farbe);
-      farbe = f.clone(); leucht = f;
-      stark = abspielen ? (pegelBus[p.key] ? 2.0 : 0.15) : 1.1;
+      farbe = f.clone(); leucht = f; stark = 1.1;
+      if (abspielen) {                     // beim Abspielen: HIGH hell leuchtend, LOW fast schwarz
+        if (pegelBus[p.key]) { farbe = C(0xffffff); stark = 3.0; }
+        else { farbe = C(0x101215); leucht = f; stark = 0.08; }
+      }
     }
     if (p === gewaehlt) { farbe = akzent.clone(); leucht = akzent; stark = 1.6; }
     if (p === hoverPin && p !== gewaehlt) stark = Math.max(stark, 0.6), leucht = leucht.getHex() ? leucht : C(0x8193a6);
