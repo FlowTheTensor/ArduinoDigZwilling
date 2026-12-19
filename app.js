@@ -123,6 +123,7 @@ function platinenTextur() {
   text("16 MHz", 15.5, 24.4, 1.1, 0, 600);
   text("POWER 7–12 V", 6.5, 14.2, 1.15, 0, 600);
   text("USB", 4, 30.2, 1.2, 0, 600);
+  text("ICSP", 13.3, 41.4, 1.1, 0, 600);
   // Rahmen um die Leisten
   g.lineWidth = 0.2 * PPM;
   [[17.4, 43.1, 49.4], [44.3, 64.9, 49.4], [26.5, 47.1, 1.1], [49.4, 64.9, 1.1]].forEach(([a, b, y]) => g.strokeRect(X(a), Y(y + 2.85), (b - a) * PPM, 2.85 * PPM));
@@ -205,10 +206,12 @@ bauteil(quader(16.5, 23.0, 33.0, 39.0, 0, 1.0, SCHWARZ), ...INFO.wandler);      
 bauteil(quader(22.0, 25.5, 25.6, 27.2, 0, 1.2, mat(0x2a6fdb)), ...INFO.resonator);                                            // Resonator
 bauteil(quader(2.6, 8.6, 45.8, 51.8, 0, 3.4, METALL), ...INFO.reset);                                                  // Reset-Taster
 { const k = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.12, 24), mat(0xc62c3b)); k.position.copy(welt(5.6, 48.8, 4.0)); szene.add(k); bauteil(k, ...INFO.reset); }
-for (let i = 0; i < 6; i++) {                                                                       // ICSP des 16U2 (Deko)
-  const x = 21.5 + (i % 2) * 2.54, y = 46.2 + Math.floor(i / 2) * 2.54;
-  bauteil([quader(x - 1.27, x + 1.27, y - 1.27, y + 1.27, 0, 1.2, SCHWARZ),
-    quader(x - 0.32, x + 0.32, y - 0.32, y + 0.32, 1.2, 3.6, GOLD)], ...INFO.icsp2);
+const ICSP2 = ["MISO", "5 V", "SCK", "MOSI", "RESET", "GND"];                                       // ICSP des 16U2
+for (let i = 0; i < 6; i++) {
+  const x = 12.0 + (i % 2) * 2.54, y = 38.6 - Math.floor(i / 2) * 2.54;
+  bauteil(quader(x - 1.27, x + 1.27, y - 1.27, y + 1.27, 0, 1.2, SCHWARZ), ...INFO.icsp2);
+  bauteil(quader(x - 0.32, x + 0.32, y - 0.32, y + 0.32, 1.2, 3.6, GOLD), `${INFO.icsp2[0]} · Pin ${i + 1}: ${ICSP2[i]}`,
+    `Gehört zum USB-Seriell-Wandler ATmega16U2, nicht zum ATmega328P – mit den Arduino-Pins ist er nicht verbunden. ${INFO.icsp2[1]}`);
 }
 
 // LEDs
@@ -246,6 +249,9 @@ for (let n = 1; n <= 28; n++) {
   const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.5 * S, 1.8 * S, 0.3 * S), m);
   b2.position.copy(welt(z.x, z.y, 3.8)); szene.add(b2);
   bauteil([b, b2], INFO.bein[0] + " · Pin " + n, CHIP[n] + ". " + INFO.bein[1]);
+  const zuPin = PINS.find((p) => p.chip === n && p.typ === "io" && !p.icsp && p.arduino !== undefined && !p.kopie)
+    || PINS.find((p) => p.chip === n && !p.icsp);
+  if (zuPin) b.userData.pinKey = b2.userData.pinKey = zuPin.key;
   beine[n] = { m, pos: welt(z.x, z.y, 4.8) };
 }
 
@@ -407,8 +413,20 @@ renderer.domElement.addEventListener("pointerleave", () => { tooltip.hidden = tr
 renderer.domElement.addEventListener("pointerdown", (e) => { druck = [e.clientX, e.clientY]; });
 renderer.domElement.addEventListener("pointerup", (e) => {
   if (!druck || Math.hypot(e.clientX - druck[0], e.clientY - druck[1]) > 5) return;
-  const p = treffer(e); if (p) waehlen(p);
+  const p = treffer(e);
+  if (p) { waehlen(p); return; }
+  const bt = (strahl.intersectObjects(bauteile)[0] || {}).object;
+  if (!bt) return;
+  if (bt.userData.pinKey) { waehlen(pinNachKey[bt.userData.pinKey]); return; }
+  bauteilZeigen(bt.userData.bauteil);
 });
+function bauteilZeigen(b) {
+  $("#feldBauteil").hidden = false;
+  $("#bauteilInfo").innerHTML = `<div class="pinkopf"><span class="pinname" style="font-size:20px">${b.titel}</span></div>
+    <p class="infotext">${b.text}</p>`;
+  $("#sysline").textContent = `> BAUTEIL: ${b.titel}`;
+  document.querySelector("aside").scrollTo({ top: 0, behavior: "smooth" });
+}
 
 // ---------------------------------------------------------------------------
 // Bedienfeld: Pin-Steckbrief
@@ -419,6 +437,7 @@ const hervor = (code) => code.replace(/&/g, "&amp;").replace(/</g, "&lt;")
 
 function waehlen(p) {
   gewaehlt = p;
+  $("#feldBauteil").hidden = true;
   $("#sysline").textContent = `> PIN: ${p.icsp ? "ICSP " + p.icsp + " · " : ""}${p.id} · ${p.alt}`;
   renderPin(); renderRegister(); renderTesten(); renderListe();
   alleFarben(); verbindungenAufbauen(); etikettenAufbauen();
