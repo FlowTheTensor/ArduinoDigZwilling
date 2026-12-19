@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Orbitron:wght@600;800&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="lib/farbschema.js"></script>
+<!-- Daten: boards.js wird aus den offiziellen CAD-Dateien in Sources/ erzeugt -->
 <style>
   /* Maschinen-Terminal-Design der Lernsituationen (wie pib 4 – Digitaler Zwilling) */
   :root {
@@ -57,6 +58,19 @@
   html.hellmodus .brand { color: var(--text); }
   .brand .dim { color: var(--akzent); }
   .brand small { font: 600 12px var(--mono); color: var(--muted); letter-spacing: .1em; margin-left: .6rem; }
+  #boardWahl { margin-left: auto; display: flex; border: 1px solid var(--line2); border-radius: 999px; overflow: hidden; flex: none; }
+  #boardWahl button { border: 0; border-radius: 0; padding: .32rem .75rem; font: 700 11.5px var(--mono); letter-spacing: .06em; color: var(--muted); }
+  #boardWahl button + button { border-left: 1px solid var(--line2); }
+  #boardWahl button:hover { color: var(--text); box-shadow: none; }
+  #boardWahl button.an { color: #fff; background: var(--akzent); }
+  #ansichtBtn { position: absolute; right: 16px; bottom: 34px; z-index: 4; background: rgba(14,20,27,.72); backdrop-filter: blur(3px); }
+  html.hellmodus #ansichtBtn { background: rgba(255,255,255,.8); }
+  .regscroll { overflow-x: auto; }
+  .reg.r16 { grid-template-columns: 4.4rem repeat(16, minmax(0, 1fr)); gap: 2px; }
+  .reg.r16 .bit { font-size: 10.5px; padding: .26rem 0; border-radius: 3px; }
+  .reg.r16 .bitkopf { font-size: 8px; } .reg.r16 .bitkopf b { font-size: 8px; overflow: hidden; white-space: nowrap; }
+  .reg.r16 .rname { font-size: 9.5px; overflow-wrap: anywhere; line-height: 1.2; }
+  .bit.zwei { font-size: 8.5px !important; letter-spacing: -.04em; }
   #status { margin-left: auto; display: flex; align-items: center; gap: .45rem; font: 600 12px var(--mono);
     color: var(--green); border: 1px solid var(--green); border-radius: 999px; padding: .25rem .7rem; white-space: nowrap;
     max-width: 45vw; overflow: hidden; text-overflow: ellipsis; }
@@ -201,6 +215,10 @@
   @media (max-width: 760px) {
     body { overflow: auto; }
     .brand small, #status { display: none; }
+    .brand { display: none; }
+    #boardWahl { margin-left: 0; }
+    #boardWahl button { padding: .3rem .5rem; font-size: 10.5px; }
+    #ansichtBtn { bottom: 12px; }
     .farbschema-platz { margin-left: auto; }
     #app { grid-template-columns: 1fr; grid-template-rows: 62vh auto; height: auto; }
     aside { border-left: 0; border-top: 1px solid var(--line); }
@@ -218,8 +236,10 @@
 </head>
 <body>
 <header class="topbar">
-  <span class="brand">Arduino Uno <span class="dim">–</span> Digitaler Zwilling<small>// PINOUT</small></span>
-  <div id="status"><span class="punkt"></span><span id="statustext">ATmega328P · 16 MHz · 5 V</span></div>
+  <span class="brand"><span id="brandName">Uno R3</span> <span class="dim">–</span> Digitaler Zwilling<small>// PINOUT</small></span>
+  <nav id="boardWahl" aria-label="Board wählen">
+    <button data-board="uno">UNO R3</button><button data-board="mega">MEGA</button><button data-board="nano">NANO R4</button><button data-board="unoq">UNO Q</button>
+  </nav>
   <span class="farbschema-platz" data-farbschema-platz></span>
 </header>
 <div id="app">
@@ -231,11 +251,17 @@
     </a>
     <div id="etiketten"></div>
     <div id="tooltip" hidden></div>
+    <button id="ansichtBtn" type="button">↻ Unterseite</button>
     <div id="hinweis3d"><b>Pin anklicken:</b> Steckbrief und Register · <b>Bauteil</b> überfahren oder anklicken: Info ·
       <b>Filter</b> oben: Fähigkeiten einfärben ·
       <b>sonst</b> Ziehen: Ansicht drehen · Rad: zoomen · Rechtsklick: verschieben</div>
   </div>
   <aside>
+    <section class="feld" id="feldBoard">
+      <h2>Board</h2>
+      <div id="boardInfo"></div>
+    </section>
+
     <section class="feld" id="feldBauteil" hidden>
       <h2>Bauteil</h2>
       <div id="bauteilInfo"></div>
