@@ -278,10 +278,10 @@ const saeuleMat = new THREE.MeshBasicMaterial({ color: 0xff3448, transparent: tr
 const saeule = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.09, 1.2, 20, 1, true), saeuleMat);
 szene.add(saeule);
 
-// Verbindungslinien Pin → Beinchen am Chip, mit laufendem Signalpunkt
+// Verbindungslinien Pin → Beinchen am Chip
 const verbindungen = [];
 function verbindungenLeeren() {
-  verbindungen.forEach((v) => { szene.remove(v.linie); szene.remove(v.punkt); });
+  verbindungen.forEach((v) => szene.remove(v.linie));
   verbindungen.length = 0;
 }
 function verbindung(p, farbe) {
@@ -291,9 +291,8 @@ function verbindung(p, farbe) {
   const kurve = new THREE.QuadraticBezierCurve3(a, mitte, b);
   const linie = new THREE.Line(new THREE.BufferGeometry().setFromPoints(kurve.getPoints(48)),
     new THREE.LineBasicMaterial({ color: farbe, transparent: true, opacity: 0.85 }));
-  const punkt = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 12), new THREE.MeshBasicMaterial({ color: farbe }));
-  szene.add(linie); szene.add(punkt);
-  verbindungen.push({ linie, punkt, kurve, phase: Math.random(), p });
+  szene.add(linie);
+  verbindungen.push({ linie, p });
 }
 
 // ---------------------------------------------------------------------------
@@ -789,12 +788,11 @@ groesse();
 const uhr = new THREE.Clock();
 function schleife(jetzt) {
   requestAnimationFrame(schleife);
-  const dt = uhr.getDelta(), t = uhr.elapsedTime;
+  uhr.getDelta(); const t = uhr.elapsedTime;
   steuerung.update();
   abspielSchritt(jetzt);
   saeule.position.copy(gewaehlt.oben).add(new THREE.Vector3(0, 0.62, 0));
   saeuleMat.opacity = 0.35 + 0.2 * Math.sin(t * 3);
-  verbindungen.forEach((v) => { v.phase = (v.phase + dt * 0.45) % 1; v.punkt.position.copy(v.kurve.getPoint(v.phase)); });
   renderer.render(szene, kamera);
   etikettenSetzen();
 }
