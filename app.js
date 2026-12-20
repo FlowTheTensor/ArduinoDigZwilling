@@ -6,15 +6,20 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { BOARDS } from "./boards.js";
 import { FAEHIGKEITEN, ARCH, BUSSE } from "./pins.js";
-import { pinDokumente } from "./quellen.js";
+import { pinDokumente, registerHinweis, befehlsreferenz } from "./quellen.js";
 
 // Quellen öffnen die Herstellerdokumentation. Die Modellzuordnung einzelner
 // Pins und Bauteile ist damit noch nicht unabhängig verifiziert.
-function pinQuellenAnzeige() {
+function pinQuellenAnzeige(pin) {
   const dokumente = pinDokumente(B?.id);
   if (!dokumente.length) return "";
+  const register = registerHinweis(B.id, pin);
+  if (register && !dokumente.some((d) => d.url === register.dokument.url)) dokumente.push(register.dokument);
   return `<div class="quellen"><strong>Quellen zum Pin</strong>
-    <ul>${dokumente.map((d) => `<li><a href="${d.url}" target="_blank" rel="noopener noreferrer">${d.titel} ↗</a><small>${d.art}</small></li>`).join("")}</ul>
+    <ul>${dokumente.map((d) => `<li><a href="${d.url}" target="_blank" rel="noopener noreferrer">${d.titel} ↗</a><small>${d.art}${d.url === register?.dokument.url ? ` · S. ${register.seiten}` : ""}</small></li>`).join("")}</ul>
+    ${register ? `<p><b>GPIO-Register</b> · Suchbegriffe: ${register.suchwort}<br>
+      ${register.abschnitt}
+      <small>Gedruckte Seitenzahlen der genannten Ausgabe.</small></p>` : `<p>Für diesen Anschluss ist kein GPIO-Register hinterlegt.</p>`}
     </div>`;
 }
 
@@ -511,6 +516,10 @@ const hervor = (code) => code.replace(/&/g, "&amp;").replace(/</g, "&lt;")
 
 function renderBoard() {
   const m = B.mcu;
+  const referenz = befehlsreferenz(B.id);
+  $("#assemblerInfo").innerHTML = referenz
+    ? `<a href="${referenz.url}" target="_blank" rel="noopener noreferrer">${referenz.titel} ↗</a>`
+    : "Keine Befehlsreferenz hinterlegt.";
   const zeilen = [["Controller", `${m.name} · ${ARCH[m.arch].name}`], ["Takt", m.takt], ["Flash · RAM", `${m.flash} · ${m.ram}`], ["Logikpegel", m.spannung],
     ["ADC", `bis ${m.adcBits} Bit, Referenz ${String(m.adcRef).replace(".", ",")} V`]];
   if (m.mpu) zeilen.splice(1, 0, ["Zweiter Prozessor", m.mpu]);
@@ -545,7 +554,7 @@ function renderPin() {
     <div class="pinkopf"><span class="pinname">${pinLabel(p)}</span><span class="pinalt">${p.alt}</span></div>
     ${p.typ === "io" ? `<div class="faehig">${faehig}</div>` : `<div class="faehig"><span class="ja" style="--c:${FAEHIGKEITEN.power.farbe};grid-column:1/5">Versorgung · nicht programmierbar</span></div>`}
     <dl class="daten">${zeilen.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>
-    <p class="infotext">${p.info}</p>${pinQuellenAnzeige()}`;
+    <p class="infotext">${p.info}</p>${pinQuellenAnzeige(p)}`;
 }
 
 // ---------------------------------------------------------------------------
