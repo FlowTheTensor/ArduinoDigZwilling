@@ -70,5 +70,10 @@ Die Quellenlinks benötigen Internetzugang. Die Dokumente sind nach Board und Co
 
 Die Leiterplattendaten stammen von Arduino (CC BY-SA 4.0). Die 3D-Darstellung ist vereinfacht: Bauteile als Quader in echter Lage und Größe, Steckleisten bewusst flacher als in echt.
 
+## Lizenz
+
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de) – Namensnennung: Christoph Rothaug, Jakob-Preh-Schule Bad Neustadt.
+Ausgenommen: Board-Daten (`Sources/`, `boards.js`) CC BY-SA 4.0 von Arduino, `lib/` (three.js) MIT, Schullogo in `img/`. Details in [LICENSE](LICENSE).
+
 ---
 Christoph Rothaug · Jakob-Preh-Schule Bad Neustadt · [bsnes.de](https://www.bsnes.de)

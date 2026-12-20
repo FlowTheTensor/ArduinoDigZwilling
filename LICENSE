@@ -1,0 +1,14 @@
+Arduino Digitaler Zwilling
+© Christoph Rothaug · Jakob-Preh-Schule Bad Neustadt
+
+Dieses Werk (Quelltext, Texte, Gestaltung) steht unter der Lizenz
+Creative Commons Namensnennung 4.0 International (CC BY 4.0).
+https://creativecommons.org/licenses/by/4.0/deed.de
+
+Ausgenommen sind Bestandteile Dritter, die ihre eigene Lizenz behalten:
+
+- Sources/ und das daraus erzeugte boards.js: Leiterplattendaten von Arduino,
+  CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/deed.de).
+  Abgeleitete Board-Daten müssen unter derselben Lizenz weitergegeben werden.
+- lib/: three.js und OrbitControls, MIT-Lizenz (https://github.com/mrdoob/three.js).
+- img/: Schullogo der Jakob-Preh-Schule, nicht von der CC-Lizenz umfasst.
