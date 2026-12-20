@@ -23,6 +23,7 @@ Interaktive 3D-Seite zu vier Arduino-Boards für den Unterricht an der Jakob-Pre
   - STM32 (UNO Q): `GPIOx->MODER`, `ODR`, `PUPDR`, `IDR`
 - **Ausprobieren**: analogRead mit Spannungsregler (10 und 14 Bit), PWM mit Signalverlauf, externer Interrupt mit Taster und Flankenmodus.
 - **Bussysteme** UART, I²C und SPI mit Erklärung, eigenem Byte, Signaldiagramm zum Abspielen (die Pins blinken im 3D-Modell mit) und Beispielcode für das gewählte Board.
+- **Quellen** sind ausschließlich im Pin-Steckbrief sichtbar. Die Links führen zu den Herstellerunterlagen. Beim Pin und bei den Registern stehen Suchbegriffe für die Dokumente dabei.
 - **Hell/Dunkel-Schalter**, gemeinsame Einstellung mit den anderen Lernsituationen.
 
 ## Lokal starten
@@ -58,11 +59,14 @@ Jeder Push auf `main` aktualisiert die Seite nach ein bis zwei Minuten.
 | `app.js` | 3D-Aufbau, Register-Simulation, Signaldiagramme |
 | `boards.js` | alle Board-Daten (automatisch erzeugt) |
 | `pins.js` | gemeinsame Definitionen: Fähigkeiten, Register je Controller-Familie, Bus-Texte |
+| `quellen.js` | Herstellerdokumente und Zuordnung zu den vier Boards |
 | `werkzeuge/` | `build.py`, `lesen.py` (CAD-Leser), `uno_pins.json` |
 | `lib/` | three.js r170, OrbitControls, Farbschema-Schalter |
 | `img/` | Schullogo, Favicon |
 
 Ohne Internetzugang greifen Ersatzschriften statt der Google Fonts; alles andere läuft offline.
+
+Die Quellenlinks benötigen Internetzugang. Die Dokumente sind nach Board und Controller zugeordnet. Einzelne Pin- und Bauteilzuordnungen wurden für diese Erweiterung nicht unabhängig gegen die Herstellerunterlagen geprüft. Für konkrete elektrische Grenzwerte und Verdrahtung die jeweilige Board-Dokumentation und das Datenblatt heranziehen.
 
 Die Leiterplattendaten stammen von Arduino (CC BY-SA 4.0). Die 3D-Darstellung ist vereinfacht: Bauteile als Quader in echter Lage und Größe, Steckleisten bewusst flacher als in echt.
 

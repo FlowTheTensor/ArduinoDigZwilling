@@ -6,6 +6,17 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { BOARDS } from "./boards.js";
 import { FAEHIGKEITEN, ARCH, BUSSE } from "./pins.js";
+import { pinDokumente } from "./quellen.js";
+
+// Quellen öffnen die Herstellerdokumentation. Die Modellzuordnung einzelner
+// Pins und Bauteile ist damit noch nicht unabhängig verifiziert.
+function pinQuellenAnzeige() {
+  const dokumente = pinDokumente(B?.id);
+  if (!dokumente.length) return "";
+  return `<div class="quellen"><strong>Quellen zum Pin</strong>
+    <ul>${dokumente.map((d) => `<li><a href="${d.url}" target="_blank" rel="noopener noreferrer">${d.titel} ↗</a><small>${d.art}</small></li>`).join("")}</ul>
+    </div>`;
+}
 
 const $ = (s) => document.querySelector(s);
 const S = 0.1;                                    // 1 mm = 0.1 Szeneneinheiten
@@ -534,7 +545,7 @@ function renderPin() {
     <div class="pinkopf"><span class="pinname">${pinLabel(p)}</span><span class="pinalt">${p.alt}</span></div>
     ${p.typ === "io" ? `<div class="faehig">${faehig}</div>` : `<div class="faehig"><span class="ja" style="--c:${FAEHIGKEITEN.power.farbe};grid-column:1/5">Versorgung · nicht programmierbar</span></div>`}
     <dl class="daten">${zeilen.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>
-    <p class="infotext">${p.info}</p>`;
+    <p class="infotext">${p.info}</p>${pinQuellenAnzeige()}`;
 }
 
 // ---------------------------------------------------------------------------
