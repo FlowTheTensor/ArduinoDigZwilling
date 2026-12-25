@@ -75,7 +75,11 @@ export function berechne({ loecher, teile, pins, vcc, gedrueckt, kaputt }) {
   Object.values(loecher).forEach((l) => uf.f(l.netz));
   ["GND", "5V", "3V3", "VIN"].forEach((n) => uf.f(n));
   teile.forEach((t) => {
-    if (t.typ === "kabel" || (t.typ === "taster" && gedrueckt.has(t.id))) uf.u(netz(t.a), netz(t.b));
+    if (t.typ === "kabel") uf.u(netz(t.a), netz(t.b));
+    if (t.typ === "taster") {
+      if (t.c) { uf.u(netz(t.a), netz(t.b)); uf.u(netz(t.c), netz(t.d)); if (gedrueckt.has(t.id)) uf.u(netz(t.a), netz(t.c)); }  // 4 Beine
+      else if (gedrueckt.has(t.id)) uf.u(netz(t.a), netz(t.b));
+    }
   });
   const K = (id) => uf.f(netz(id));
   const knotenVonNetz = (n) => uf.f(n);
@@ -182,11 +186,17 @@ export function berechne({ loecher, teile, pins, vcc, gedrueckt, kaputt }) {
   return { spannung, ledHell, ledStrom, warn, neuKaputt, verbunden, K };
 }
 
+// Beine eines Bauteils (Taster: 4 Beine – a/b und c/d sind innen fest verbunden, Drücken verbindet a mit c)
+export const BEINE = ["a", "b", "c", "d"];
+export const beine = (t) => BEINE.filter((k) => t[k]).map((k) => t[k]);
+export const TASTER_BREITE = 2 * RASTER, TASTER_HOEHE = 3 * RASTER;
+
 // Netzgruppen (für das Hervorheben verbundener Löcher)
 export function gruppen(loecher, teile) {
   const uf = new UF();
   Object.values(loecher).forEach((l) => uf.f(l.netz));
   teile.filter((t) => t.typ === "kabel").forEach((t) => uf.u(loecher[t.a]?.netz, loecher[t.b]?.netz));
+  teile.filter((t) => t.typ === "taster" && t.c).forEach((t) => { uf.u(loecher[t.a]?.netz, loecher[t.b]?.netz); uf.u(loecher[t.c]?.netz, loecher[t.d]?.netz); });
   return (id) => (loecher[id] ? uf.f(loecher[id].netz) : null);
 }
 

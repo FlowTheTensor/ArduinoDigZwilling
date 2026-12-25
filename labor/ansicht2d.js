@@ -34,6 +34,7 @@ export class Ansicht2D {
     svg.addEventListener("pointerdown", (e) => this.runter(e));
     svg.addEventListener("pointermove", (e) => this.bewegen(e));
     svg.addEventListener("pointerup", (e) => this.hoch(e));
+    svg.addEventListener("pointercancel", (e) => this.hoch(e));
     svg.addEventListener("pointerleave", () => { this.ctrl.hover(null); this.vorschauLinie.setAttribute("visibility", "hidden"); });
     new ResizeObserver(() => this.einpassen(false)).observe(svg);
   }
@@ -148,8 +149,25 @@ export class Ansicht2D {
       const ax = a.x, ay = -a.y, bx = b.x, by = -b.y;
       const mx = (ax + bx) / 2, my = (ay + by) / 2, dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1;
       const winkel = Math.atan2(dy, dx) * 180 / Math.PI;
-      const gg = el("g", { class: "teil", "data-id": t.id, style: "cursor:pointer" }, g);
+      const gg = el("g", { class: "teil", "data-id": t.id, style: "cursor:grab" }, g);
       const sel = auswahl === t.id;
+      if (t.typ === "taster" && t.c && L[t.c] && L[t.d]) {
+        const P = ["a", "b", "c", "d"].map((k) => [L[t[k]].x, -L[t[k]].y]);
+        const cx = P.reduce((s, q) => s + q[0], 0) / 4, cy = P.reduce((s, q) => s + q[1], 0) / 4;
+        P.forEach(([x, y]) => {
+          const ex = x + Math.sign(cx - x) * 0.9, ey = y + Math.sign(cy - y) * 0.9;
+          el("line", { x1: x, y1: y, x2: ex, y2: ey, stroke: "#a8adb5", "stroke-width": 0.55 }, gg);
+          el("circle", { cx: x, cy: y, r: 0.5, fill: "#a8adb5" }, gg);
+        });
+        el("rect", { x: cx - 3, y: cy - 3, width: 6, height: 6, rx: 0.6, fill: "#2b2d31", stroke: sel ? "var(--akzent)" : "#111", "stroke-width": sel ? 0.45 : 0.2 }, gg);
+        [[-2.3, -2.3], [2.3, -2.3], [-2.3, 2.3], [2.3, 2.3]].forEach(([x, y]) => el("circle", { cx: cx + x, cy: cy + y, r: 0.4, fill: "#666" }, gg));
+        // innen verbundene Beinpaare andeuten
+        [[P[0], P[1]], [P[2], P[3]]].forEach(([p1, p2]) => el("line", { x1: p1[0] + Math.sign(cx - p1[0]) * 1.7, y1: cy - 2.3, x2: p1[0] + Math.sign(cx - p1[0]) * 1.7, y2: cy + 2.3, stroke: "#55585e", "stroke-width": 0.3 }, gg));
+        this.teilEls[t.id] = { kappe: el("circle", { class: "kappe", cx, cy, r: 1.8, fill: "#e04a57", stroke: "#8a1f2a", "stroke-width": 0.25, style: "cursor:pointer" }, gg) };
+        if (sel) el("rect", { x: cx - 4, y: cy - 5, width: 8, height: 10, rx: 1, fill: "none", stroke: "var(--akzent)", "stroke-width": 0.45, "stroke-dasharray": "1 .6" }, gg);
+        el("title", {}, gg).textContent = this.ctrl.teilText(t) + " · Kappe anklicken = drücken";
+        return;
+      }
       if (t.typ === "kabel") {
         const nx = -dy / len, ny = dx / len, bog = Math.min(8, 2 + len * 0.12);
         const cx = mx + nx * bog * 0.35, cy = my + ny * bog * 0.35 - bog * 0.5;
@@ -157,6 +175,8 @@ export class Ansicht2D {
         el("path", { d, fill: "none", stroke: "rgba(0,0,0,.45)", "stroke-width": 1.5, "stroke-linecap": "round" }, gg);
         el("path", { d, fill: "none", stroke: KABEL_FARBEN[t.farbe] || "#e0322f", "stroke-width": 1.0, "stroke-linecap": "round" }, gg);
         [[ax, ay], [bx, by]].forEach(([x, y]) => el("circle", { cx: x, cy: y, r: 0.6, fill: "#8d9096", stroke: "#3a3d42", "stroke-width": 0.15 }, gg));
+        if (sel) [[ax, ay, "a"], [bx, by, "b"]].forEach(([x, y, k]) => el("circle", { cx: x, cy: y, r: 1.2, fill: "none", stroke: "var(--akzent)", "stroke-width": 0.35 }, gg));
+        [[ax, ay, "a"], [bx, by, "b"]].forEach(([x, y, k]) => el("circle", { class: "ende", "data-ende": k, cx: x, cy: y, r: 1.4, fill: "transparent", style: "cursor:move" }, gg));
         if (sel) el("path", { d, fill: "none", stroke: "var(--akzent)", "stroke-width": 2.2, opacity: 0.35, "stroke-linecap": "round" }, gg);
       } else {
         el("line", { x1: ax, y1: ay, x2: mx, y2: my, stroke: "#a8adb5", "stroke-width": 0.45 }, gg);
@@ -184,7 +204,7 @@ export class Ansicht2D {
         if (t.typ === "taster") {
           el("rect", { x: -3, y: -3, width: 6, height: 6, rx: 0.6, fill: "#2b2d31", stroke: "#111", "stroke-width": 0.2 }, kg);
           [[-2.3, -2.3], [2.3, -2.3], [-2.3, 2.3], [2.3, 2.3]].forEach(([x, y]) => el("circle", { cx: x, cy: y, r: 0.4, fill: "#666" }, kg));
-          this.teilEls[t.id] = { kappe: el("circle", { cx: 0, cy: 0, r: 1.8, fill: "#e04a57", stroke: "#8a1f2a", "stroke-width": 0.25 }, kg) };
+          this.teilEls[t.id] = { kappe: el("circle", { class: "kappe", cx: 0, cy: 0, r: 1.8, fill: "#e04a57", stroke: "#8a1f2a", "stroke-width": 0.25, style: "cursor:pointer" }, kg) };
         }
         if (sel) el("circle", { cx: 0, cy: 0, r: 4.4, fill: "none", stroke: "var(--akzent)", "stroke-width": 0.45, "stroke-dasharray": "1 .6" }, kg);
       }
@@ -220,33 +240,46 @@ export class Ansicht2D {
   ziel(e) {
     const t = e.target.closest ? e.target.closest(".teil, .loch") : null;
     if (!t) return null;
-    if (t.classList.contains("teil")) return { teil: t.dataset.id };
+    if (t.classList.contains("teil")) return { teil: t.dataset.id, kappe: !!e.target.closest(".kappe"), ende: e.target.dataset?.ende || null };
     return { loch: t.dataset.id };
   }
-  naechstesLoch(p) {
-    let best = null, bd = 1.8;
+  naechstesLoch(p, max = 1.8) {
+    let best = null, bd = max;
     Object.values(this.loecher).forEach((l) => { const d = Math.hypot(l.x - p.x, -l.y - p.y); if (d < bd) { bd = d; best = l.id; } });
     return best;
   }
+  platziert() { return !["auswahl", "loeschen"].includes(this.ctrl.werkzeug.typ); }
   runter(e) {
+    if (e.button !== undefined && e.button !== 0) return;
     this.svg.setPointerCapture(e.pointerId);
     const z = this.ziel(e), p = this.punkt(e);
-    this.druck = { x: e.clientX, y: e.clientY, z, vb: { ...this.vb }, p, gezogen: false };
-    if (z && z.teil && this.ctrl.istTaster(z.teil) && this.ctrl.werkzeug.typ === "auswahl") { this.druck.taster = z.teil; this.ctrl.taster(z.teil, true); }
+    this.druck = { x: e.clientX, y: e.clientY, z, vb: { ...this.vb }, p, gezogen: false, modus: null };
+    // Beim Stecken eines Kabels/Bauteils (erstes Bein gesetzt) zählt der Klick für das Loch
+    if (z && z.teil && !(this.platziert() && this.ctrl.erster)) {
+      const r = this.ctrl.drueckeStart(z, this.naechstesLoch(p, 6));
+      this.druck.modus = r && r.art;
+      if (this.druck.modus === "ziehen") this.svg.style.cursor = "grabbing";
+    }
   }
   bewegen(e) {
-    const p = this.punkt(e);
-    if (this.druck && !this.druck.taster && Math.hypot(e.clientX - this.druck.x, e.clientY - this.druck.y) > 4 && (this.ctrl.werkzeug.typ === "auswahl" || !this.druck.z)) {
-      this.druck.gezogen = true;
-      const r = this.svg.getBoundingClientRect(), v0 = this.druck.vb;
+    const p = this.punkt(e), d = this.druck;
+    const weit = d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4;
+    if (d && d.modus === "ziehen") {
+      if (weit || d.gezogen) { d.gezogen = true; this.ctrl.ziehen(this.naechstesLoch(p, 3)); }
+      return;
+    }
+    if (d && d.modus) return;
+    if (d && weit) {
+      d.gezogen = true;
+      const r = this.svg.getBoundingClientRect(), v0 = d.vb;
       const s = Math.max(v0.w / r.width, v0.h / r.height);
-      this.vb.x = v0.x - (e.clientX - this.druck.x) * s; this.vb.y = v0.y - (e.clientY - this.druck.y) * s; this.vbSetzen();
+      this.vb.x = v0.x - (e.clientX - d.x) * s; this.vb.y = v0.y - (e.clientY - d.y) * s; this.vbSetzen();
       return;
     }
     const z = this.ziel(e);
-    const platz = !["auswahl", "loeschen"].includes(this.ctrl.werkzeug.typ);
-    const loch = z && z.loch ? z.loch : (!z || platz ? this.naechstesLoch(p) : null);
-    this.ctrl.hover(loch, e.clientX, e.clientY, z && z.teil);
+    const platz = this.platziert();
+    const loch = z && z.loch ? z.loch : (!z || (platz && this.ctrl.erster) ? this.naechstesLoch(p) : null);
+    this.ctrl.hover(loch, e.clientX, e.clientY, z && !loch ? z.teil : null);
     const erster = this.ctrl.erster && this.loecher[this.ctrl.erster];
     if (erster) {
       const ziel = loch ? this.loecher[loch] : null;
@@ -257,14 +290,15 @@ export class Ansicht2D {
   }
   hoch(e) {
     const d = this.druck; this.druck = null;
+    this.svg.style.cursor = "";
     if (!d) return;
-    if (d.taster) { this.ctrl.taster(d.taster, false); return; }
+    if (d.modus === "taster") { this.ctrl.tasterLos(d.z.teil); return; }
+    if (d.modus === "loeschen") { this.ctrl.klickTeil(d.z.teil); return; }
+    if (d.modus === "ziehen") { this.ctrl.ziehEnde(!d.gezogen); return; }
     if (d.gezogen) return;
     const z = d.z || {};
-    const platz = !["auswahl", "loeschen"].includes(this.ctrl.werkzeug.typ);
-    if (platz) { const l = z.loch || this.naechstesLoch(this.punkt(e)); if (l) this.ctrl.klickLoch(l); return; }
-    if (z.teil) this.ctrl.klickTeil(z.teil);
-    else if (z.loch) this.ctrl.klickLoch(z.loch);
+    if (this.platziert()) { const l = z.loch || this.naechstesLoch(this.punkt(e)); if (l) this.ctrl.klickLoch(l); else this.ctrl.klickLeer(); return; }
+    if (z.loch) this.ctrl.klickLoch(z.loch);
     else this.ctrl.klickLeer();
   }
 }

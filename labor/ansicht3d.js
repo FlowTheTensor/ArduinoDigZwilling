@@ -26,6 +26,7 @@ export class Ansicht3D {
     r.domElement.addEventListener("pointerdown", (e) => this.runter(e));
     r.domElement.addEventListener("pointermove", (e) => this.bewegen(e));
     r.domElement.addEventListener("pointerup", (e) => this.hoch(e));
+    r.domElement.addEventListener("pointercancel", (e) => this.hoch(e));
     r.domElement.addEventListener("pointerleave", () => this.ctrl.hover(null));
     document.addEventListener("farbschemawechsel", () => this.gitterFaerben());
     const schleife = () => { requestAnimationFrame(schleife); if (!this.aktiv) return; this.steuerung.update(); this.renderer.render(this.szene, this.kamera); };
@@ -109,16 +110,22 @@ export class Ansicht3D {
     teile.forEach((t) => {
       const a = this.lochPunkt(t.a), b = this.lochPunkt(t.b);
       const tg = new THREE.Group(); tg.userData.teil = t.id; g.add(tg);
-      const pick = (m) => { m.userData.teil = t.id; this.teilPick.push(m); return m; };
+      const pick = (m, extra = {}) => { m.userData.teil = t.id; Object.assign(m.userData, extra); this.teilPick.push(m); return m; };
+      const sel = auswahl === t.id;
+      if (t.typ === "taster" && t.c) { this.taster4(t, tg, pick, sel, draht); return; }
       const mitte = a.clone().add(b).multiplyScalar(0.5);
       const len = a.distanceTo(b);
-      const sel = auswahl === t.id;
       const rohr = (punkte, r, mat) => tg.add(pick(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(punkte), 40, r, 8, false), mat)));
       if (t.typ === "kabel") {
         const hoch = 0.35 + len * 0.18;
         const pts = [a, a.clone().add(new THREE.Vector3(0, 0.3, 0)), mitte.clone().add(new THREE.Vector3(0, hoch, 0)), b.clone().add(new THREE.Vector3(0, 0.3, 0)), b];
         rohr(pts, 0.045, new THREE.MeshStandardMaterial({ color: KABEL_FARBEN[t.farbe] || "#e0322f", roughness: 0.5, emissive: sel ? 0x441015 : 0 }));
         [a, b].forEach((p) => { const k = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.2, 10), draht); k.position.copy(p).add(new THREE.Vector3(0, 0.05, 0)); tg.add(k); });
+        // Griffe an den Enden: dort ziehen versetzt nur dieses Ende
+        [[a, "a"], [b, "b"]].forEach(([p, k]) => {
+          const griff = pick(new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff3448, transparent: true, opacity: sel ? 0.55 : 0, depthWrite: false })), { ende: k });
+          griff.position.copy(p).add(new THREE.Vector3(0, 0.22, 0)); tg.add(griff);
+        });
         return;
       }
       // Beine
@@ -151,11 +158,35 @@ export class Ansicht3D {
       if (t.typ === "taster") {
         const koerper = pick(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.35, 0.6), new THREE.MeshStandardMaterial({ color: 0x2b2d31, roughness: 0.6, emissive: sel ? 0x441015 : 0 })));
         koerper.position.copy(mitte).setY(Math.max(a.y, b.y) + 0.175); tg.add(koerper);
-        const kappe = pick(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.18, 24), new THREE.MeshStandardMaterial({ color: 0xe04a57, roughness: 0.4 })));
+        const kappe = pick(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.18, 24), new THREE.MeshStandardMaterial({ color: 0xe04a57, roughness: 0.4 })), { kappe: true });
         kappe.position.copy(koerper.position).add(new THREE.Vector3(0, 0.26, 0)); tg.add(kappe);
         this.teilObj[t.id] = { kappe, y0: kappe.position.y };
       }
     });
+  }
+
+  // Taster mit vier Beinen: Körper 6 × 6 mm mittig, Beine in die vier Löcher
+  taster4(t, tg, pick, sel, draht) {
+    const P = ["a", "b", "c", "d"].map((k) => this.lochPunkt(t[k]));
+    const m = P.reduce((s, q) => s.add(q), new THREE.Vector3()).multiplyScalar(0.25);
+    const boden = Math.max(...P.map((q) => q.y)) + 0.05;
+    P.forEach((p) => {
+      const innen = p.clone().lerp(m, 0.18); innen.y = boden + 0.05;
+      const r = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([p, p.clone().setY(boden), innen]), 12, 0.03, 6, false), draht);
+      tg.add(r);
+    });
+    const koerper = pick(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.35, 0.6), new THREE.MeshStandardMaterial({ color: 0x2b2d31, roughness: 0.6, emissive: sel ? 0x55141c : 0 })));
+    koerper.position.copy(m).setY(boden + 0.175); tg.add(koerper);
+    // Metallplatte mit vier Nieten wie beim echten Taster
+    const platte = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.02, 0.58), new THREE.MeshStandardMaterial({ color: 0x9da2aa, metalness: 0.8, roughness: 0.35 }));
+    platte.position.copy(koerper.position).add(new THREE.Vector3(0, 0.185, 0)); tg.add(platte);
+    const kappe = pick(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.18, 24), new THREE.MeshStandardMaterial({ color: 0xe04a57, roughness: 0.4 })), { kappe: true });
+    kappe.position.copy(koerper.position).add(new THREE.Vector3(0, 0.27, 0)); tg.add(kappe);
+    if (sel) {
+      const rahmen = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(0.66, 0.4, 0.66)), new THREE.LineBasicMaterial({ color: 0xff3448 }));
+      rahmen.position.copy(koerper.position); tg.add(rahmen);
+    }
+    this.teilObj[t.id] = { kappe, y0: kappe.position.y };
   }
 
   aktualisiere(z) {
@@ -181,42 +212,62 @@ export class Ansicht3D {
   }
 
   // --- Maus ---
-  treffer(e) {
+  strahlSetzen(e) {
     const r = this.renderer.domElement.getBoundingClientRect();
     this.maus.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     this.strahl.setFromCamera(this.maus, this.kamera);
+  }
+  platziert() { return !["auswahl", "loeschen"].includes(this.ctrl.werkzeug.typ); }
+  // nächstes Loch zum Schnittpunkt des Mausstrahls mit der Steckbrett-Ebene
+  lochAmZeiger(e, max = 1.6, hoehe = 0.05) {
+    this.strahlSetzen(e);
+    const ebene = new THREE.Plane(new THREE.Vector3(0, 1, 0), -hoehe), p = new THREE.Vector3();
+    if (!this.strahl.ray.intersectPlane(ebene, p)) return null;
+    const x = p.x / S + this.mitte.x, y = -p.z / S + this.mitte.y;
+    let best = null, bd = max;
+    Object.values(this.loecher).forEach((l) => { const d = Math.hypot(l.x - x, l.y - y); if (d < bd) { bd = d; best = l.id; } });
+    return best;
+  }
+  treffer(e) {
+    this.strahlSetzen(e);
     const teil = this.strahl.intersectObjects(this.teilPick || [])[0];
     const loch = this.strahl.intersectObject(this.lochMesh)[0];
     const pin = this.strahl.intersectObjects(this.modell ? this.modell.pickbar : [])[0];
-    const platz = !["auswahl", "loeschen"].includes(this.ctrl.werkzeug.typ);
+    const nurLoch = this.platziert() && this.ctrl.erster;   // zweites Bein setzen: Bauteile ignorieren
     const kandidaten = [];
-    if (teil && !platz) kandidaten.push({ d: teil.distance, teil: teil.object.userData.teil });
+    if (teil && !nurLoch) { const u = teil.object.userData; kandidaten.push({ d: teil.distance - 0.02, teil: u.teil, kappe: !!u.kappe, ende: u.ende || null, hoehe: teil.point.y }); }
     if (loch) kandidaten.push({ d: loch.distance, loch: this.brettL[loch.instanceId].id });
     if (pin && pin.object.userData.pin && !pin.object.userData.pin.klein) kandidaten.push({ d: pin.distance - 0.05, loch: "p:" + pin.object.userData.pin.key });
     kandidaten.sort((a, b) => a.d - b.d);
     let z = kandidaten[0] || null;
-    if (!z) {
-      // auf das Steckbrett gezielt, aber kein Loch getroffen: nächstes Loch suchen
-      const ebene = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), p = new THREE.Vector3();
-      if (this.strahl.ray.intersectPlane(ebene, p)) {
-        const x = p.x / S + this.mitte.x, y = -p.z / S + this.mitte.y;
-        let best = null, bd = 1.6;
-        Object.values(this.loecher).forEach((l) => { const d = Math.hypot(l.x - x, l.y - y); if (d < bd) { bd = d; best = l.id; } });
-        if (best) z = { loch: best };
-      }
-    }
+    if (!z) { const l = this.lochAmZeiger(e); if (l) z = { loch: l }; }
     return z;
   }
   runter(e) {
-    this.druck = { x: e.clientX, y: e.clientY, z: this.treffer(e) };
-    const z = this.druck.z;
-    if (z && z.teil && this.ctrl.istTaster(z.teil) && this.ctrl.werkzeug.typ === "auswahl") {
-      this.druck.taster = z.teil; this.steuerung.enabled = false; this.ctrl.taster(z.teil, true);
+    if (e.button !== undefined && e.button !== 0) { this.druck = null; return; }
+    const z = this.treffer(e);
+    this.druck = { x: e.clientX, y: e.clientY, z, modus: null, gezogen: false };
+    if (z && z.teil) {
+      // Ebene in Höhe des Griffpunkts: so bleibt das Bauteil beim Ziehen unter dem Zeiger
+      this.druck.hoehe = z.ende ? 0.05 : z.hoehe;
+      const r = this.ctrl.drueckeStart(z, this.lochAmZeiger(e, 8, this.druck.hoehe));
+      this.druck.modus = r && r.art;
+      if (this.druck.modus) { this.steuerung.enabled = false; this.renderer.domElement.setPointerCapture?.(e.pointerId); }
+      if (this.druck.modus === "ziehen") this.renderer.domElement.style.cursor = "grabbing";
     }
   }
   bewegen(e) {
+    const d = this.druck;
+    if (d && d.modus === "ziehen") {
+      if (d.gezogen || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) { d.gezogen = true; this.ctrl.ziehen(this.lochAmZeiger(e, 3, d.hoehe)); }
+      return;
+    }
+    if (d && d.modus) return;
+    if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) { this.ctrl.hover(null); return; }   // Ansicht wird gedreht
     const z = this.treffer(e);
-    this.ctrl.hover(z && z.loch, e.clientX, e.clientY, z && z.teil);
+    this.ctrl.hover(z && z.loch, e.clientX, e.clientY, z && !z.loch ? z.teil : null);
+    const c = this.renderer.domElement;
+    c.style.cursor = z && z.teil ? (z.kappe ? "pointer" : z.ende ? "move" : "grab") : "";
     const erster = this.ctrl.erster;
     if (erster && z && z.loch) {
       const pos = this.vorschau.geometry.attributes.position;
@@ -227,12 +278,15 @@ export class Ansicht3D {
   }
   hoch(e) {
     const d = this.druck; this.druck = null; this.steuerung.enabled = true;
+    this.renderer.domElement.style.cursor = "";
     if (!d) return;
-    if (d.taster) { this.ctrl.taster(d.taster, false); return; }
+    if (d.modus === "taster") { this.ctrl.tasterLos(d.z.teil); return; }
+    if (d.modus === "loeschen") { this.ctrl.klickTeil(d.z.teil); return; }
+    if (d.modus === "ziehen") { this.ctrl.ziehEnde(!d.gezogen); return; }
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) return;
     const z = d.z;
     if (!z) { this.ctrl.klickLeer(); return; }
-    if (z.teil) this.ctrl.klickTeil(z.teil); else if (z.loch) this.ctrl.klickLoch(z.loch);
+    if (z.loch) this.ctrl.klickLoch(z.loch); else this.ctrl.klickLeer();
   }
 }
 

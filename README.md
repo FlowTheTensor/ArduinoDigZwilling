@@ -30,8 +30,9 @@ Interaktive 3D-Seite zu vier Arduino-Boards für den Unterricht an der Jakob-Pre
 
 **▶ Labor öffnen:** https://flowthetensor.github.io/ArduinoDigZwilling/labor.html – oder oben auf **LABOR** klicken.
 
-- **Steckbrett** unter dem gewählten Board, dazu **Kabel** (8 Farben), **LEDs** (5 Farben), **Widerstände** (220 Ω … 10 kΩ, mit Farbringen) und **Taster**. Werkzeug wählen und zwei Löcher anklicken; bei der LED zuerst die Anode (+).
-- **2D und 3D**: Umschalter am linken Rand. In beiden Ansichten lässt sich stecken und der Taster drücken.
+- **Steckbrett** unter dem gewählten Board, dazu **Kabel** (8 Farben), **LEDs** (5 Farben), **Widerstände** (220 Ω … 10 kΩ, mit Farbringen) und **Taster mit vier Beinen**. Werkzeug wählen und zwei Löcher anklicken; bei der LED zuerst die Anode (+). Der Taster braucht nur einen Klick und sitzt am besten über der Mittelrinne.
+- **Bedienung**: Bauteile anklicken wählt sie aus, ziehen verschiebt sie (bei Kabeln am Ende ziehen versetzt nur dieses Ende), **Entf** löscht. Die rote Tasterkappe anklicken drückt den Taster – mit jedem Werkzeug. **Strg+Z** / **Strg+Y** macht rückgängig bzw. wiederholt, **Esc** schaltet zurück auf Auswahl. Kurztasten: A, K, L, W, T.
+- **2D und 3D**: Umschalter am linken Rand. Beide Ansichten können alles.
 - Beim Überfahren eines Lochs leuchten **alle verbundenen Löcher** auf – und bei laufendem Sketch steht die Spannung dabei.
 - **Sketch schreiben und ausführen**: Arduino-Befehle wie `pinMode`, `digitalWrite`, `digitalRead`, `analogWrite` (PWM), `analogRead`, `delay`, `millis`, `Serial`, `attachInterrupt`; Variablen, Funktionen, Felder, `#define`. `int`-Division und Überlauf verhalten sich wie auf dem Controller (beim AVR 16-Bit-`int`). Bei Uno und Mega gehen auch die Register `DDRx`, `PORTx`, `PINx`.
 - **Taster normal oder mit Pull-up**: mit 10-kΩ-Pull-down an 5 V (gedrückt = HIGH) oder gegen GND mit `INPUT_PULLUP` (gedrückt = LOW). Ein offener Eingang liest zufällig 0 oder 1 – wie in echt.

@@ -335,22 +335,24 @@
       <div class="klein">Ansicht</div>
     </div>
     <div id="werkzeuge">
-      <button class="wz" data-wz="auswahl" title="Auswählen, Taster drücken, verschieben der Ansicht">☝ Hand</button>
+      <button class="wz" data-wz="auswahl" title="Auswahl (A / Esc): Bauteile anklicken und ziehen, Tasterkappe drücken">☝ Auswahl</button>
       <span class="trenn"></span>
-      <button class="wz" data-wz="kabel" title="Kabel: erst Anfang, dann Ende anklicken">Kabel</button>
+      <button class="wz" data-wz="kabel" title="Kabel (K): erst Anfang, dann Ende anklicken">Kabel</button>
       <span class="farben" id="kabelFarben"></span>
       <span class="trenn"></span>
-      <button class="wz" data-wz="led" title="LED: erst Anode (+, langes Bein), dann Kathode (−)">LED</button>
+      <button class="wz" data-wz="led" title="LED (L): erst Anode (+, langes Bein), dann Kathode (−)">LED</button>
       <span class="farben" id="ledFarben"></span>
       <span class="trenn"></span>
-      <button class="wz" data-wz="widerstand" title="Widerstand: beide Beine nacheinander anklicken">Widerstand</button>
+      <button class="wz" data-wz="widerstand" title="Widerstand (W): beide Beine nacheinander anklicken">Widerstand</button>
       <select id="widerstandWert" aria-label="Widerstandswert"></select>
       <span class="trenn"></span>
-      <button class="wz" data-wz="taster" title="Taster: beide Anschlüsse nacheinander anklicken">Taster</button>
+      <button class="wz" data-wz="taster" title="Taster (T): ein Loch anklicken – 4 Beine, am besten über die Mittelrinne">Taster</button>
       <span class="trenn"></span>
       <button class="wz" data-wz="loeschen" title="Bauteil oder Kabel anklicken, um es zu entfernen">✕ Entfernen</button>
       <div class="rechts">
         <select id="beispiel" aria-label="Beispiel laden"><option value="">Beispiel laden …</option></select>
+        <button id="rueckgaengig" title="Rückgängig (Strg+Z)" disabled>↶</button>
+        <button id="wiederholen" title="Wiederholen (Strg+Y)" disabled>↷</button>
         <button id="leeren" title="Alle Bauteile entfernen">Leeren</button>
         <button id="exportieren" title="Schaltung und Code als Datei speichern">⇩ Speichern</button>
         <button id="importieren" title="Gespeicherte Datei laden">⇧ Öffnen</button>
@@ -392,10 +394,11 @@
     <section class="feld">
       <h2>So geht's</h2>
       <ul class="hilfe">
-        <li>Werkzeug wählen, dann <b>zwei Löcher</b> anklicken: Anfang und Ende. Bei der LED zuerst die <b>Anode (+)</b>.</li>
+        <li>Werkzeug wählen, dann <b>zwei Löcher</b> anklicken: Anfang und Ende. Bei der LED zuerst die <b>Anode (+)</b>. Das Werkzeug bleibt aktiv – <b>Esc</b> schaltet zurück auf Auswahl.</li>
         <li>Löcher einer Steckbrett-Spalte (a–e bzw. f–j) sind verbunden, die Schienen + und − über die ganze Länge. Beim Überfahren leuchten alle verbundenen Löcher.</li>
-        <li>Mit der <b>Hand</b> Taster drücken (gedrückt halten). Ziehen verschiebt die Ansicht, das Mausrad zoomt.</li>
-        <li><b>Entf</b> löscht das ausgewählte Bauteil, <b>Esc</b> bricht das Stecken ab.</li>
+        <li>Bauteil <b>anklicken</b> wählt es aus, <b>ziehen</b> verschiebt es (bei Kabeln: am Ende ziehen versetzt nur dieses Ende). Das geht mit jedem Werkzeug.</li>
+        <li>Die <b>rote Tasterkappe</b> anklicken drückt den Taster, solange die Maustaste gehalten wird. Der Taster hat <b>vier Beine</b>: Die beiden Beine einer Seite sind immer verbunden, Drücken verbindet die linke mit der rechten Seite.</li>
+        <li><b>Entf</b> löscht das ausgewählte Bauteil, <b>Strg+Z</b> / <b>Strg+Y</b> macht rückgängig bzw. wiederholt. Hintergrund ziehen verschiebt die Ansicht, das Mausrad zoomt.</li>
         <li>Taster <b>normal</b>: an 5 V und mit 10 kΩ nach GND (Pull-down). Taster mit <b>INPUT_PULLUP</b>: einfach nach GND – gedrückt liest LOW.</li>
       </ul>
     </section>

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { BOARDS } from "../boards.js";
 import { uebersetze, Uebersetzungsfehler } from "../labor/sketch.js";
-import { steckbrett, alleLoecher, berechne } from "../labor/schaltung.js";
+import { steckbrett, alleLoecher, berechne, beine } from "../labor/schaltung.js";
 import { beispiele } from "../labor/beispiele.js";
 
 const uno = BOARDS.find((b) => b.id === "uno");
@@ -63,8 +63,35 @@ test("alle Beispiele passen auf jedes Board", () => {
   for (const B of BOARDS) {
     const loecher = alleLoecher(B, steckbrett(B));
     for (const b of beispiele(B)) {
-      for (const t of b.teile) assert.ok(loecher[t.a] && loecher[t.b], `${B.id}: ${b.name}: ${t.a} → ${t.b}`);
+      for (const t of b.teile) assert.ok(beine(t).every((q) => loecher[q]), `${B.id}: ${b.name}: ${beine(t).join(" → ")}`);
       uebersetze(b.code);
     }
   }
+});
+
+test("Taster mit 4 Beinen: Pull-down liest LOW, gedrückt HIGH", () => {
+  const b = beispiele(uno).find((x) => x.name.includes("Pull-down"));
+  const teile = b.teile.map((t, i) => ({ ...t, id: "t" + i }));
+  const taster = teile.find((t) => t.typ === "taster");
+  assert.ok(taster.c && taster.d, "Taster hat vier Beine");
+  const sb = steckbrett(uno), loecher = alleLoecher(uno, sb);
+  const rechne = (gedrueckt) => berechne({ loecher, teile, pins: { "P:D2": { modus: "INPUT" } }, vcc: 5, gedrueckt, kaputt: new Set() });
+  assert.ok(rechne(new Set()).spannung("P:D2") < 0.1);
+  assert.ok(rechne(new Set([taster.id])).spannung("P:D2") > 4.9);
+});
+
+test("Taster: Beinpaare a/b und c/d sind immer verbunden", () => {
+  const sb = steckbrett(uno), loecher = alleLoecher(uno, sb);
+  const teile = [{ id: "t", typ: "taster", a: "b:5:f", b: "b:5:e", c: "b:7:f", d: "b:7:e" }, { id: "k", typ: "kabel", a: "p:5V", b: "b:5:a" }];
+  const e = berechne({ loecher, teile, pins: {}, vcc: 5, gedrueckt: new Set(), kaputt: new Set() });
+  assert.ok(e.spannung(loecher["b:5:j"].netz) > 4.9, "obere Hälfte über das Beinpaar verbunden");
+  assert.equal(e.spannung(loecher["b:7:j"].netz), null, "andere Seite offen");
+});
+
+test("alter Taster mit 2 Beinen funktioniert weiter", () => {
+  const sb = steckbrett(uno), loecher = alleLoecher(uno, sb);
+  const teile = [{ id: "t", typ: "taster", a: "b:5:f", b: "b:7:f" }, { id: "k", typ: "kabel", a: "p:5V", b: "b:5:j" }];
+  const r = (g) => berechne({ loecher, teile, pins: {}, vcc: 5, gedrueckt: g, kaputt: new Set() }).spannung(loecher["b:7:j"].netz);
+  assert.equal(r(new Set()), null);
+  assert.ok(r(new Set(["t"])) > 4.9);
 });

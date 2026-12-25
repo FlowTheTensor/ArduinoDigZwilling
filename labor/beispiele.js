@@ -11,7 +11,8 @@ export function beispiele(B) {
   const k = (a, b, farbe) => ({ typ: "kabel", a, b, farbe });
   const r = (a, b, wert) => ({ typ: "widerstand", a, b, wert });
   const led = (a, b, farbe) => ({ typ: "led", a, b, farbe });
-  const t = (a, b) => ({ typ: "taster", a, b });
+  // Taster mit 4 Beinen über der Mittelrinne: Spalte s (a/b) und Spalte s+2 (c/d), Reihen f und e
+  const t = (s) => ({ typ: "taster", a: `b:${s}:f`, b: `b:${s}:e`, c: `b:${s + 2}:f`, d: `b:${s + 2}:e` });
   const ledAn = (dpin, spalte, farbe = "rot", kfarbe = "gelb") => [
     k("p:" + pin(dpin), `b:${spalte}:j`, kfarbe),
     r(`b:${spalte}:i`, `b:${spalte + 4}:i`, 220),
@@ -79,7 +80,7 @@ void loop() {
     {
       name: "Taster mit Pull-down-Widerstand",
       teile: [k(VCC, "r:o+:2", "rot"), k(GND, "r:o-:3", "schwarz"),
-        k("r:o+:18", "b:18:j", "rot"), t("b:18:f", "b:20:f"), r("b:20:h", "b:24:h", 10000), k("b:24:j", "r:o-:24", "schwarz"),
+        k("r:o+:18", "b:18:j", "rot"), t(18), r("b:20:h", "b:24:h", 10000), k("b:24:j", "r:o-:24", "schwarz"),
         k("p:" + pin("D2"), "b:20:i", "gelb")],
       code: `// Taster „normal“: an ${vccName}, der 10-kΩ-Widerstand zieht D2 nach GND.
 // Gedrückt = HIGH, losgelassen = LOW.
@@ -103,7 +104,7 @@ void loop() {
     },
     {
       name: "Taster mit INPUT_PULLUP",
-      teile: [k(GND, "r:o-:3", "schwarz"), k("b:18:j", "r:o-:18", "schwarz"), t("b:18:f", "b:20:f"), k("p:" + pin("D2"), "b:20:i", "gelb")],
+      teile: [k(GND, "r:o-:3", "schwarz"), k("b:18:j", "r:o-:18", "schwarz"), t(18), k("p:" + pin("D2"), "b:20:i", "gelb")],
       code: `// Taster gegen GND, der eingebaute Pull-up-Widerstand hält D2 sonst auf HIGH.
 // Gedrückt = LOW!
 const int TASTER = 2;
@@ -153,7 +154,7 @@ void loop() {
     },
     {
       name: "Interrupt zählt Tastendrücke (D2)",
-      teile: [k(GND, "r:o-:3", "schwarz"), k("b:18:j", "r:o-:18", "schwarz"), t("b:18:f", "b:20:f"), k("p:" + pin("D2"), "b:20:i", "gelb")],
+      teile: [k(GND, "r:o-:3", "schwarz"), k("b:18:j", "r:o-:18", "schwarz"), t(18), k("p:" + pin("D2"), "b:20:i", "gelb")],
       code: `// Bei jeder fallenden Flanke an D2 springt die ISR an – auch während delay()
 const int TASTER = 2;
 volatile int anzahl = 0;
