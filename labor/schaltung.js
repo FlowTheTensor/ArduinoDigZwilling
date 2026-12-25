@@ -99,7 +99,12 @@ export function berechne({ loecher, teile, pins, vcc, gedrueckt, kaputt }) {
   // Kurzschluss zwischen festen Spannungen
   const fest = {};
   quellen.filter((q) => q.g >= 1e3).forEach((q) => { (fest[q.k] = fest[q.k] || new Set()).add(q.u); });
-  Object.values(fest).forEach((s) => { if (s.size > 1) warn.push({ art: "kurz", text: "Kurzschluss! Versorgungsspannung direkt mit GND verbunden – im echten Leben löst die Sicherung aus." }); });
+  const vText = (u) => (u === 0 ? "GND" : String(u).replace(".", ",") + " V");
+  Object.values(fest).forEach((s) => {
+    if (s.size < 2) return;
+    const u = [...s].sort((a, b) => b - a).map(vText);
+    warn.push({ art: "kurz", text: `Kurzschluss! ${u.join(" ist direkt mit ")} verbunden. Am echten Arduino fließt jetzt ein sehr großer Strom: Leiterbahnen, Spannungsregler und USB-Anschluss werden heiß, das Board kann dauerhaft kaputtgehen. Sofort die Versorgung trennen!` });
+  });
 
   // Knoten nummerieren
   const knoten = new Map();
@@ -175,7 +180,7 @@ export function berechne({ loecher, teile, pins, vcc, gedrueckt, kaputt }) {
   // Pin-Belastung
   quellen.filter((q) => q.art === "pin").forEach((q) => {
     const strom = Math.abs((q.u - U[knoten.get(q.k)]) * q.g);
-    if (strom > 0.04) warn.push({ art: "pin", text: `Pin ${q.pin.replace("P:", "")} ist überlastet (${Math.round(strom * 1000)} mA, erlaubt sind höchstens 20 mA).` });
+    if (strom > 0.04) warn.push({ art: "pin", text: `Pin ${q.pin.replace("P:", "")} ist überlastet: ${Math.round(strom * 1000)} mA, erlaubt sind höchstens 20 mA. Am echten Arduino kann der Pin oder der ganze Controller dabei zerstört werden.` });
   });
   const spannung = (netzName) => {
     const k = knotenVonNetz(netzName);
