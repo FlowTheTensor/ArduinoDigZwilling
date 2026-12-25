@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="de" data-farbschema-standard="dunkel">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="Christoph Rothaug, Jakob-Preh-Schule Bad Neustadt">
+<title>Arduino Labor – Steckplatine</title>
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="lib/codemirror/codemirror.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Orbitron:wght@600;800&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="lib/farbschema.js"></script>
+<!-- Labor: Steckplatine mit LEDs, Widerständen, Tastern und Arduino-Code -->
+<style>
+  /* Maschinen-Terminal-Design der Lernsituationen (wie pib 4 – Digitaler Zwilling) */
+  :root {
+    --bg: #06080b; --bg2: #0b0f14; --panel: #0e141b; --panel2: #121a23;
+    --line: #1f2b38; --line2: #2c3d50; --text: #d6e2ee; --muted: #8193a6;
+    --akzent: #ff3448; --akzent-dim: #6b1520; --red: #ff3448; --red-dim: #6b1520;
+    --green: #3dff9a; --amber: #ffbf3c;
+    --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+    --head: "Orbitron", "JetBrains Mono", sans-serif;
+    --body: "Space Grotesk", system-ui, sans-serif;
+    --radius: 10px; --leiste: 54px; --seite: 430px;
+    --glow-a: 0 0 12px rgba(255, 52, 72, .45); --glow-r: 0 0 14px rgba(255, 52, 72, .55);
+  }
+  html.hellmodus {
+    --bg: #f3f6f9; --bg2: #e8edf2; --panel: #ffffff; --panel2: #eef3f7;
+    --line: #d3dde6; --line2: #b6c5d3; --text: #15212d; --muted: #526374;
+    --akzent: #c81e3a; --akzent-dim: #f3cdd4; --red: #c81e3a; --red-dim: #f3cdd4;
+    --green: #17784a; --amber: #9a5c06;
+    --glow-a: 0 0 0 3px rgba(200, 30, 58, .14); --glow-r: 0 0 0 3px rgba(200, 30, 58, .16);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: radial-gradient(ellipse at 40% -10%, rgba(255, 52, 72, .07), transparent 60%), linear-gradient(var(--bg), var(--bg));
+    color: var(--text); font: 15px/1.5 var(--body); overflow: hidden;
+  }
+  html.hellmodus body { background: radial-gradient(ellipse at 40% -10%, rgba(200, 30, 58, .05), transparent 60%), linear-gradient(var(--bg), var(--bg)); }
+  body::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px);
+  }
+  html.hellmodus body::after { background: repeating-linear-gradient(0deg, rgba(0,0,0,.015) 0 1px, transparent 1px 3px); }
+  a { color: var(--akzent); }
+  code, pre { font-family: var(--mono); }
+
+  /* Kopfleiste */
+  .topbar {
+    position: relative; z-index: 40; height: var(--leiste);
+    display: flex; align-items: center; gap: 1rem; padding: 0 clamp(16px, 2vw, 24px);
+    background: rgba(6, 8, 11, .88); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
+  }
+  html.hellmodus .topbar { background: rgba(243, 246, 249, .9); }
+  .brand { font-family: var(--head); font-weight: 800; letter-spacing: .05em; color: #fff; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; }
+  html.hellmodus .brand { color: var(--text); }
+  .brand .dim { color: var(--akzent); }
+  .brand small { font: 600 12px var(--mono); color: var(--muted); letter-spacing: .1em; margin-left: .6rem; }
+  #boardWahl { margin-left: auto; display: flex; border: 1px solid var(--line2); border-radius: 999px; overflow: hidden; flex: none; }
+  #boardWahl button { border: 0; border-radius: 0; padding: .32rem .75rem; font: 700 11.5px var(--mono); letter-spacing: .06em; color: var(--muted); }
+  #boardWahl button + button { border-left: 1px solid var(--line2); }
+  #boardWahl button:hover { color: var(--text); box-shadow: none; }
+  #boardWahl button.an { color: #fff; background: var(--akzent); }
+  #ansichtBtn { position: absolute; right: 16px; bottom: 34px; z-index: 4; background: rgba(14,20,27,.72); backdrop-filter: blur(3px); }
+  html.hellmodus #ansichtBtn { background: rgba(255,255,255,.8); }
+  .regscroll { overflow-x: auto; }
+  .reg.r16 { grid-template-columns: 4.4rem repeat(16, minmax(0, 1fr)); gap: 2px; }
+  .reg.r16 .bit { font-size: 10.5px; padding: .26rem 0; border-radius: 3px; }
+  .reg.r16 .bitkopf { font-size: 8px; } .reg.r16 .bitkopf b { font-size: 8px; overflow: hidden; white-space: nowrap; }
+  .reg.r16 .rname { font-size: 9.5px; overflow-wrap: anywhere; line-height: 1.2; }
+  .bit.zwei { font-size: 8.5px !important; letter-spacing: -.04em; }
+  #status { margin-left: auto; display: flex; align-items: center; gap: .45rem; font: 600 12px var(--mono);
+    color: var(--green); border: 1px solid var(--green); border-radius: 999px; padding: .25rem .7rem; white-space: nowrap;
+    max-width: 45vw; overflow: hidden; text-overflow: ellipsis; }
+  .punkt { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); flex: none; }
+  .farbschema-platz { display: flex; }
+  .farbschema-knopf { display: grid; place-items: center; width: 34px; height: 34px; flex: none;
+    border: 1px solid var(--line2); border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer;
+    transition: color .15s, border-color .15s, box-shadow .15s; padding: 0; }
+  .farbschema-knopf:hover { color: var(--akzent); border-color: var(--akzent); box-shadow: var(--glow-a); }
+  .farbschema-knopf svg { width: 18px; height: 18px; display: block; }
+
+  /* Hauptbereich */
+  #app { display: grid; grid-template-columns: minmax(0, 1fr) var(--seite); height: calc(100vh - var(--leiste)); }
+  #szene { position: relative; min-height: 300px; overflow: hidden; }
+  #szene canvas { display: block; width: 100%; height: 100%; }
+  .sys-line { position: absolute; left: 16px; right: 230px; top: 12px; margin: 0; font: 13px var(--mono); color: var(--akzent);
+    text-shadow: var(--glow-a); pointer-events: none; }
+  html.hellmodus .sys-line { text-shadow: none; }
+  #hinweis3d { position: absolute; left: 16px; right: 16px; bottom: 12px; font: 12px var(--mono); color: var(--muted); pointer-events: none; }
+  #hinweis3d b { color: var(--akzent); font-weight: 600; }
+  .pinned-logo { position: absolute; top: 10px; right: 18px; z-index: 5; width: 190px;
+    transform: rotate(4deg); transform-origin: 50% 8%; filter: drop-shadow(0 10px 14px rgba(0,0,0,.6));
+    transition: transform .25s, filter .25s; }
+  .pinned-logo img { width: 100%; height: auto; display: block; }
+  .pinned-logo:hover { transform: rotate(1deg) translateY(-3px) scale(1.04); filter: drop-shadow(0 16px 20px rgba(0,0,0,.7)); }
+  html.hellmodus .pinned-logo { filter: drop-shadow(0 8px 12px rgba(0,0,0,.25)); }
+
+  /* Filter-Leiste in der Szene */
+  #filter { position: absolute; left: 16px; top: 40px; right: 230px; z-index: 4; display: flex; flex-wrap: wrap; gap: .35rem; }
+  .chip { font: 600 11.5px var(--mono); letter-spacing: .04em; color: var(--muted); background: rgba(14, 20, 27, .72);
+    border: 1px solid var(--line2); border-radius: 999px; padding: .25rem .65rem; cursor: pointer; backdrop-filter: blur(3px);
+    display: inline-flex; align-items: center; gap: .4rem; transition: color .15s, border-color .15s, box-shadow .15s; }
+  html.hellmodus .chip { background: rgba(255,255,255,.8); }
+  .chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); display: block; }
+  .chip:hover { color: var(--text); border-color: var(--c); }
+  .chip.an { color: var(--text); border-color: var(--c); box-shadow: 0 0 10px color-mix(in srgb, var(--c) 45%, transparent); }
+
+  /* Schwebende Beschriftungen */
+  #etiketten { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+  .etikett { position: absolute; transform: translate(-50%, -100%); font: 700 12px var(--mono); white-space: nowrap;
+    color: #fff; background: var(--akzent); border-radius: 5px; padding: .15rem .45rem; box-shadow: var(--glow-r); }
+  .etikett.rolle { background: rgba(14,20,27,.85); color: var(--c, var(--text)); border: 1px solid var(--c, var(--line2)); box-shadow: none; font-weight: 600; }
+  html.hellmodus .etikett.rolle { background: rgba(255,255,255,.9); }
+  .etikett.chipbein { background: transparent; color: var(--akzent); box-shadow: none; transform: translate(-50%, 6px); text-shadow: 0 0 6px rgba(0,0,0,.9); }
+  html.hellmodus .etikett.chipbein { text-shadow: none; }
+  #tooltip { position: absolute; z-index: 6; pointer-events: none; font: 12px var(--mono); padding: .3rem .55rem;
+    background: rgba(14,20,27,.92); border: 1px solid var(--line2); border-left: 3px solid var(--akzent); border-radius: 6px; color: var(--text); }
+  html.hellmodus #tooltip { background: rgba(255,255,255,.95); }
+  #tooltip b { color: var(--akzent); }
+  #tooltip.bauteil { max-width: 300px; font-family: var(--body); font-size: 12.5px; line-height: 1.4; }
+  #tooltip.bauteil b { display: block; font: 700 12.5px var(--mono); margin-bottom: .15rem; }
+  #tooltip.bauteil span { color: var(--muted); }
+
+  /* Bedienfeld */
+  aside { background: linear-gradient(180deg, var(--panel), var(--bg2)); border-left: 1px solid var(--line);
+    overflow-y: auto; padding: 12px 16px 40px; }
+  .feld { background: var(--bg2); border: 1px solid var(--line); border-left: 3px solid var(--akzent-dim);
+    border-radius: 8px; padding: .7rem .9rem; margin: 0 0 .8rem; }
+  html.hellmodus .feld { background: #f7fafc; }
+  h2 { font: 700 12px var(--mono); letter-spacing: .15em; text-transform: uppercase; color: var(--akzent); margin: 0 0 .5rem; }
+  h2::before { content: "> "; color: var(--muted); }
+  h3 { font: 700 12.5px var(--mono); color: var(--text); margin: .8rem 0 .3rem; }
+  .klein { color: var(--muted); font-size: 12.5px; }
+  label { display: block; margin: .5rem 0 .2rem; font: 12px var(--mono); color: var(--muted); }
+  input[type=text], select { width: 100%; font: 13px var(--mono); color: var(--text); background: var(--panel);
+    border: 1px solid var(--line2); border-radius: 6px; padding: .4rem .55rem; }
+  input:focus, select:focus { outline: none; border-color: var(--akzent); box-shadow: var(--glow-a); }
+  input[type=range] { accent-color: var(--red); width: 100%; }
+  .zeile { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-top: .6rem; }
+  button { font: 600 12.5px var(--mono); letter-spacing: .04em; cursor: pointer; color: var(--akzent);
+    background: transparent; border: 1px solid var(--akzent); border-radius: 6px; padding: .45rem .85rem;
+    transition: box-shadow .2s, transform .1s; }
+  button:hover { box-shadow: var(--glow-a); }
+  button:active { transform: translateY(1px); }
+  button.haupt { color: #fff; background: var(--akzent); }
+  button:disabled { opacity: .4; cursor: default; box-shadow: none; }
+  .tabs { display: flex; gap: .35rem; margin-bottom: .6rem; }
+  .tabs button { flex: 1; padding: .4rem .3rem; }
+  .tabs button.an { color: #fff; background: var(--akzent); }
+
+  /* Pin-Steckbrief */
+  .pinkopf { display: flex; align-items: baseline; gap: .7rem; flex-wrap: wrap; }
+  .pinname { font: 800 30px var(--head); letter-spacing: .04em; color: var(--text); line-height: 1.1; }
+  .pinalt { font: 600 12.5px var(--mono); color: var(--amber); }
+  .faehig { display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem; margin: .65rem 0 .5rem; }
+  .faehig span { font: 600 11px var(--mono); text-align: center; padding: .28rem .2rem; border-radius: 5px;
+    border: 1px dashed var(--line2); color: var(--muted); opacity: .45; text-decoration: line-through; }
+  .faehig span.ja { opacity: 1; text-decoration: none; border-style: solid; border-color: var(--c); color: var(--c);
+    background: color-mix(in srgb, var(--c) 10%, transparent); }
+  html.hellmodus .faehig span.ja { color: color-mix(in srgb, var(--c) 60%, #000); }
+  .daten { display: grid; grid-template-columns: 9.5rem 1fr; gap: .2rem .6rem; font-size: 13px; margin-top: .4rem; }
+  .daten dt { font: 12px var(--mono); color: var(--muted); }
+  .daten dd { margin: 0; font: 600 12.5px var(--mono); color: var(--text); overflow-wrap: anywhere; }
+  .infotext { margin: .6rem 0 0; font-size: 13.5px; }
+  .quellen { margin-top: .65rem; border: 1px solid var(--line2); border-radius: 6px; padding: .4rem .6rem; font-size: 12px; }
+  .quellen strong { color: var(--text); font-weight: 700; }
+  .quellen a:focus-visible { outline: 2px solid var(--akzent); outline-offset: 3px; }
+  .quellen ul { margin: .45rem 0; padding-left: 1.2rem; }
+  .quellen li { margin: .25rem 0; }
+  .quellen a { color: var(--akzent); overflow-wrap: anywhere; }
+  .quellen small { display: block; color: var(--muted); }
+  .quellen p { margin: .4rem 0 0; color: var(--muted); }
+
+  /* Register */
+  .reg { display: grid; grid-template-columns: 4.6rem repeat(8, 1fr); gap: 3px; align-items: center; margin-top: .3rem; }
+  .reg .rname { font: 700 12px var(--mono); color: var(--text); }
+  .reg .rname small { display: block; font-weight: 400; font-size: 10px; color: var(--muted); }
+  .bitkopf { font: 10px var(--mono); color: var(--muted); text-align: center; line-height: 1.15; }
+  .bitkopf b { display: block; color: var(--text); font-weight: 600; font-size: 10.5px; }
+  .bitkopf.sel b { color: var(--akzent); }
+  .bit { font: 700 14px var(--mono); text-align: center; padding: .32rem 0; border-radius: 4px; border: 1px solid var(--line2);
+    background: var(--panel); color: var(--muted); user-select: none; }
+  .bit.klickbar { cursor: pointer; }
+  .bit.klickbar:hover { border-color: var(--akzent); }
+  .bit.eins { color: var(--green); border-color: color-mix(in srgb, var(--green) 50%, transparent); }
+  .bit.frei { color: var(--amber); }
+  .bit.sel { border: 2px solid var(--akzent); box-shadow: var(--glow-a); color: var(--text); }
+  .bit.sel.eins { color: var(--green); }
+  .bit.aus { opacity: .3; cursor: not-allowed; }
+  .regwert { font: 11px var(--mono); color: var(--muted); text-align: right; margin-top: .15rem; }
+  .zustand { margin-top: .7rem; padding: .5rem .7rem; border-radius: 6px; border: 1px solid var(--line2); font: 600 13px var(--mono); }
+  .zustand.high { border-color: var(--green); color: var(--green); }
+  .zustand.low { color: var(--muted); }
+  .zustand.frei { border-color: var(--amber); color: var(--amber); }
+  .seg { display: flex; border: 1px solid var(--line2); border-radius: 6px; overflow: hidden; margin-top: .3rem; }
+  .seg button { flex: 1; border: 0; border-radius: 0; padding: .38rem .2rem; font-size: 11.5px; color: var(--muted); }
+  .seg button + button { border-left: 1px solid var(--line2); }
+  .seg button.an { color: #fff; background: var(--akzent); }
+  pre.code { background: #070a0e; border: 1px solid var(--line2); border-radius: 6px; padding: .55rem .65rem; margin: .4rem 0 0;
+    font: 11.5px/1.5 var(--mono); color: var(--text); overflow-x: auto; white-space: pre; }
+  html.hellmodus pre.code { background: #f0f4f8; }
+  pre.code .k { color: var(--muted); } pre.code .s { color: var(--amber); } pre.code .n { color: var(--green); }
+  .gross { font: 800 22px var(--head); color: var(--text); }
+
+  /* Signaldiagramme */
+  .diagramm { width: 100%; background: #070a0e; border: 1px solid var(--line2); border-radius: 6px; margin-top: .5rem; display: block; }
+  html.hellmodus .diagramm { background: #f7fafc; }
+  .hinweis { margin-top: .6rem; padding: .45rem .65rem; border-left: 3px solid var(--amber); background: color-mix(in srgb, var(--amber) 7%, transparent);
+    font-size: 12.5px; border-radius: 0 6px 6px 0; }
+  .bustext { font-size: 13.5px; margin: 0; }
+  .bustext b { color: var(--akzent); font-weight: 700; }
+
+  /* Pinliste */
+  .pinliste { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+  .pinliste button { padding: .3rem .1rem; font-size: 11.5px; color: var(--text); border-color: var(--line2); }
+  .pinliste button:hover { border-color: var(--akzent); }
+  .pinliste button.sel { color: #fff; background: var(--akzent); border-color: var(--akzent); }
+  .pinliste button.ab { opacity: .25; }
+
+  /* ---------- Labor ---------- */
+  #modusWahl, #boardWahl { display: flex; border: 1px solid var(--line2); border-radius: 999px; overflow: hidden; flex: none; }
+  #modusWahl { margin-left: auto; }
+  #boardWahl { margin-left: .6rem; }
+  #modusWahl a, #boardWahl button { border: 0; border-radius: 0; padding: .32rem .75rem; font: 700 11.5px var(--mono); letter-spacing: .06em; color: var(--muted); text-decoration: none; background: transparent; }
+  #modusWahl a + a, #boardWahl button + button { border-left: 1px solid var(--line2); }
+  #modusWahl a.an, #boardWahl button.an { color: #fff; background: var(--akzent); }
+  #modusWahl a:hover, #boardWahl button:hover { color: var(--text); box-shadow: none; }
+  #modusWahl a.an:hover, #boardWahl button.an:hover { color: #fff; }
+
+  #labor { display: grid; grid-template-columns: minmax(0, 1fr) var(--seite); height: calc(100vh - var(--leiste)); }
+  #werkbank { position: relative; overflow: hidden; display: grid; grid-template-columns: 52px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  #ansichtWahl { grid-row: 1 / 3; display: flex; flex-direction: column; gap: .4rem; padding: 12px 8px; border-right: 1px solid var(--line); background: rgba(11, 15, 20, .6); }
+  html.hellmodus #ansichtWahl { background: rgba(255,255,255,.5); }
+  #ansichtWahl button { padding: .55rem 0; font-size: 12px; writing-mode: horizontal-tb; }
+  #ansichtWahl button.an { color: #fff; background: var(--akzent); }
+  #ansichtWahl .klein { font-size: 9.5px; text-align: center; margin-top: .3rem; }
+  #werkzeuge { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); background: rgba(11, 15, 20, .55); }
+  html.hellmodus #werkzeuge { background: rgba(255,255,255,.6); }
+  .wz { display: inline-flex; align-items: center; gap: .35rem; padding: .36rem .6rem; font-size: 12px; }
+  .wz.an { color: #fff; background: var(--akzent); }
+  .wz svg { width: 16px; height: 16px; }
+  .trenn { width: 1px; align-self: stretch; background: var(--line2); margin: 0 .2rem; }
+  .farben { display: inline-flex; gap: 3px; }
+  .farben i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; display: block; }
+  .farben i.an { border-color: var(--text); }
+  #werkzeuge select { width: auto; padding: .3rem .4rem; font-size: 12px; }
+  #werkzeuge .rechts { margin-left: auto; display: flex; gap: .35rem; flex-wrap: wrap; }
+  #buehne { position: relative; overflow: hidden; }
+  #ansicht2d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; }
+  #ansicht3d { position: absolute; inset: 0; }
+  #ansicht3d canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #statusZeile { position: absolute; left: 12px; bottom: 10px; right: 12px; font: 12px var(--mono); color: var(--muted); pointer-events: none; text-shadow: 0 0 6px var(--bg); }
+  #statusZeile b { color: var(--akzent); }
+  #warnungen { position: absolute; left: 12px; bottom: 34px; right: 180px; display: flex; flex-direction: column; gap: .4rem; pointer-events: none; z-index: 4; }
+  .warnung { align-self: flex-start; max-width: 520px; padding: .45rem .7rem; border-radius: 6px; font-size: 13px; background: rgba(60, 8, 14, .9); border: 1px solid var(--akzent); color: #ffd7dc; box-shadow: var(--glow-r); }
+  html.hellmodus .warnung { background: #fff0f2; color: #7a1020; }
+  #tip { position: absolute; z-index: 6; pointer-events: none; font: 12px var(--mono); padding: .3rem .55rem; background: rgba(14,20,27,.92); border: 1px solid var(--line2); border-left: 3px solid var(--akzent); border-radius: 6px; color: var(--text); max-width: 300px; }
+  html.hellmodus #tip { background: rgba(255,255,255,.95); }
+  #tip b { color: var(--akzent); }
+  .pinned-logo { top: auto; bottom: 34px; width: 150px; }
+
+  /* Seitenleiste */
+  #codeSeite { background: linear-gradient(180deg, var(--panel), var(--bg2)); border-left: 1px solid var(--line); overflow-y: auto; padding: 12px 16px 40px; }
+  .laufleiste { display: flex; gap: .4rem; align-items: center; margin-bottom: .5rem; flex-wrap: wrap; }
+  #laufStatus { margin-left: auto; font: 600 12px var(--mono); color: var(--muted); display: flex; align-items: center; gap: .4rem; }
+  #laufStatus .punkt { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  #laufStatus.laeuft { color: var(--green); } #laufStatus.laeuft .punkt { background: var(--green); box-shadow: 0 0 10px var(--green); }
+  #editor { border: 1px solid var(--line2); border-radius: 6px; overflow: hidden; }
+  #editor textarea { width: 100%; height: 340px; resize: vertical; font: 12.5px/1.5 var(--mono); background: #070a0e; color: var(--text); border: 0; padding: .5rem; }
+  .CodeMirror { height: 360px; font: 12.5px/1.5 var(--mono); background: #070a0e; color: var(--text); }
+  html.hellmodus .CodeMirror { background: #f7fafc; }
+  .CodeMirror-gutters { background: #0b0f14; border-right: 1px solid var(--line2); }
+  html.hellmodus .CodeMirror-gutters { background: #eef3f7; }
+  .CodeMirror-linenumber { color: var(--muted); }
+  .CodeMirror-cursor { border-left: 2px solid var(--akzent); }
+  .CodeMirror-selected, .CodeMirror-focused .CodeMirror-selected { background: rgba(255, 52, 72, .22) !important; }
+  .cm-s-default .cm-keyword { color: #ff7a8a; } .cm-s-default .cm-type, .cm-s-default .cm-variable-3 { color: #c77dff; }
+  .cm-s-default .cm-number { color: var(--green); } .cm-s-default .cm-string { color: var(--amber); } .cm-s-default .cm-comment { color: var(--muted); font-style: italic; }
+  .cm-s-default .cm-meta { color: #38c6ff; } .cm-s-default .cm-def { color: #6fd0ff; } .cm-s-default .cm-variable, .cm-s-default .cm-variable-2, .cm-s-default .cm-property, .cm-s-default .cm-operator { color: var(--text); } .cm-s-default .cm-builtin { color: #6fd0ff; }
+  html.hellmodus .cm-s-default .cm-keyword { color: #b0102a; } html.hellmodus .cm-s-default .cm-type { color: #6a2ca8; }
+  .cm-fehlerzeile { background: rgba(255, 52, 72, .25) !important; }
+  #fehler { margin-top: .5rem; padding: .5rem .7rem; border-radius: 6px; border: 1px solid var(--akzent); background: rgba(255, 52, 72, .08); font: 12.5px var(--mono); color: var(--text); }
+  #fehler b { color: var(--akzent); }
+  #monitor { height: 150px; overflow-y: auto; margin: 0; padding: .5rem; background: #070a0e; border: 1px solid var(--line2); border-radius: 6px; font: 12px/1.45 var(--mono); color: var(--green); white-space: pre-wrap; }
+  html.hellmodus #monitor { background: #f7fafc; color: #17784a; }
+  .sendeZeile { display: flex; gap: .4rem; margin-top: .4rem; }
+  .sendeZeile input { flex: 1; }
+  #pinTabelle { width: 100%; border-collapse: collapse; font: 12px var(--mono); }
+  #pinTabelle td { padding: .2rem .3rem; border-bottom: 1px solid var(--line); }
+  #pinTabelle td:first-child { color: var(--text); font-weight: 700; }
+  #pinTabelle .h { color: var(--green); } #pinTabelle .l { color: var(--muted); } #pinTabelle .f { color: var(--amber); }
+  .hilfe { font-size: 13px; margin: 0; padding-left: 1.1rem; } .hilfe li { margin: .15rem 0; }
+  @media (max-width: 900px) {
+    body { overflow: auto; }
+    .topbar { flex-wrap: wrap; height: auto; min-height: var(--leiste); padding-top: 8px; padding-bottom: 8px; gap: .5rem; }
+    #boardWahl { margin-left: 0; }
+    #modusWahl a, #boardWahl button { padding: .3rem .5rem; font-size: 10.5px; }
+    .brand { display: none; }
+    #modusWahl { margin-left: 0; }
+    #labor { grid-template-columns: 1fr; grid-template-rows: 70vh auto; height: auto; }
+    #codeSeite { border-left: 0; border-top: 1px solid var(--line); }
+    #werkbank { grid-template-columns: 44px minmax(0, 1fr); }
+    .pinned-logo { display: none; }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "./lib/three.module.min.js",
+  "three/addons/": "./lib/addons/"
+} }
+</script>
+<script src="lib/codemirror/codemirror.js"></script>
+<script src="lib/codemirror/clike.js"></script>
+<script src="lib/codemirror/matchbrackets.js"></script>
+<script src="lib/acorn.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <span class="brand"><span id="brandName">Uno R3</span> <span class="dim">–</span> Labor<small>// STECKPLATINE</small></span>
+  <nav id="modusWahl" aria-label="Bereich wählen"><a href="index.html" data-modus="pinout">PINOUT</a><a href="labor.html" class="an" data-modus="labor">LABOR</a></nav>
+  <nav id="boardWahl" aria-label="Board wählen">
+    <button data-board="uno">UNO R3</button><button data-board="mega">MEGA</button><button data-board="nano">NANO R4</button><button data-board="unoq">UNO Q</button>
+  </nav>
+  <span class="farbschema-platz" data-farbschema-platz></span>
+</header>
+<div id="labor">
+  <div id="werkbank">
+    <div id="ansichtWahl" aria-label="Ansicht">
+      <button data-ansicht="2d" class="an" title="Draufsicht">2D</button>
+      <button data-ansicht="3d" title="3D-Ansicht">3D</button>
+      <div class="klein">Ansicht</div>
+    </div>
+    <div id="werkzeuge">
+      <button class="wz" data-wz="auswahl" title="Auswählen, Taster drücken, verschieben der Ansicht">☝ Hand</button>
+      <span class="trenn"></span>
+      <button class="wz" data-wz="kabel" title="Kabel: erst Anfang, dann Ende anklicken">Kabel</button>
+      <span class="farben" id="kabelFarben"></span>
+      <span class="trenn"></span>
+      <button class="wz" data-wz="led" title="LED: erst Anode (+, langes Bein), dann Kathode (−)">LED</button>
+      <span class="farben" id="ledFarben"></span>
+      <span class="trenn"></span>
+      <button class="wz" data-wz="widerstand" title="Widerstand: beide Beine nacheinander anklicken">Widerstand</button>
+      <select id="widerstandWert" aria-label="Widerstandswert"></select>
+      <span class="trenn"></span>
+      <button class="wz" data-wz="taster" title="Taster: beide Anschlüsse nacheinander anklicken">Taster</button>
+      <span class="trenn"></span>
+      <button class="wz" data-wz="loeschen" title="Bauteil oder Kabel anklicken, um es zu entfernen">✕ Entfernen</button>
+      <div class="rechts">
+        <select id="beispiel" aria-label="Beispiel laden"><option value="">Beispiel laden …</option></select>
+        <button id="leeren" title="Alle Bauteile entfernen">Leeren</button>
+        <button id="exportieren" title="Schaltung und Code als Datei speichern">⇩ Speichern</button>
+        <button id="importieren" title="Gespeicherte Datei laden">⇧ Öffnen</button>
+        <input id="datei" type="file" accept=".json,application/json" hidden>
+      </div>
+    </div>
+    <div id="buehne">
+      <svg id="ansicht2d" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div id="ansicht3d" hidden></div>
+      <div id="warnungen"></div>
+      <div id="tip" hidden></div>
+      <a class="pinned-logo" href="https://www.bsnes.de" target="_blank" rel="noopener" title="Zur Homepage der Jakob-Preh-Schule">
+        <img src="img/logoschulecyber-klein.png" alt="Jakob-Preh-Schule">
+      </a>
+      <div id="statusZeile"></div>
+    </div>
+  </div>
+  <aside id="codeSeite">
+    <section class="feld">
+      <h2>Sketch</h2>
+      <div class="laufleiste">
+        <button id="start" class="haupt">▶ Starten</button>
+        <button id="stopp" disabled>■ Stopp</button>
+        <span id="laufStatus"><span class="punkt"></span><span id="laufText">gestoppt</span></span>
+      </div>
+      <div id="editor"></div>
+      <div id="fehler" hidden></div>
+    </section>
+    <section class="feld">
+      <h2>Serieller Monitor</h2>
+      <pre id="monitor"></pre>
+      <div class="sendeZeile"><input id="sendeText" type="text" placeholder="Text an den Arduino senden"><button id="senden">Senden</button><button id="monitorLeeren" title="Ausgabe löschen">⌫</button></div>
+    </section>
+    <section class="feld">
+      <h2>Pins</h2>
+      <table id="pinTabelle"></table>
+      <div class="klein" id="pinLeer">Noch kein Pin benutzt – Sketch starten.</div>
+    </section>
+    <section class="feld">
+      <h2>So geht's</h2>
+      <ul class="hilfe">
+        <li>Werkzeug wählen, dann <b>zwei Löcher</b> anklicken: Anfang und Ende. Bei der LED zuerst die <b>Anode (+)</b>.</li>
+        <li>Löcher einer Steckbrett-Spalte (a–e bzw. f–j) sind verbunden, die Schienen + und − über die ganze Länge. Beim Überfahren leuchten alle verbundenen Löcher.</li>
+        <li>Mit der <b>Hand</b> Taster drücken (gedrückt halten). Ziehen verschiebt die Ansicht, das Mausrad zoomt.</li>
+        <li><b>Entf</b> löscht das ausgewählte Bauteil, <b>Esc</b> bricht das Stecken ab.</li>
+        <li>Taster <b>normal</b>: an 5 V und mit 10 kΩ nach GND (Pull-down). Taster mit <b>INPUT_PULLUP</b>: einfach nach GND – gedrückt liest LOW.</li>
+      </ul>
+    </section>
+  </aside>
+</div>
+<script type="module" src="labor/labor.js"></script>
+</body>
+</html>

@@ -58,7 +58,12 @@
   html.hellmodus .brand { color: var(--text); }
   .brand .dim { color: var(--akzent); }
   .brand small { font: 600 12px var(--mono); color: var(--muted); letter-spacing: .1em; margin-left: .6rem; }
-  #boardWahl { margin-left: auto; display: flex; border: 1px solid var(--line2); border-radius: 999px; overflow: hidden; flex: none; }
+  #modusWahl { margin-left: auto; display: flex; border: 1px solid var(--line2); border-radius: 999px; overflow: hidden; flex: none; }
+  #modusWahl a { padding: .32rem .75rem; font: 700 11.5px var(--mono); letter-spacing: .06em; color: var(--muted); text-decoration: none; }
+  #modusWahl a + a { border-left: 1px solid var(--line2); }
+  #modusWahl a:hover { color: var(--text); }
+  #modusWahl a.an { color: #fff; background: var(--akzent); }
+  #boardWahl { margin-left: .6rem; display: flex; border: 1px solid var(--line2); border-radius: 999px; overflow: hidden; flex: none; }
   #boardWahl button { border: 0; border-radius: 0; padding: .32rem .75rem; font: 700 11.5px var(--mono); letter-spacing: .06em; color: var(--muted); }
   #boardWahl button + button { border-left: 1px solid var(--line2); }
   #boardWahl button:hover { color: var(--text); box-shadow: none; }
@@ -224,7 +229,10 @@
     body { overflow: auto; }
     .brand small, #status { display: none; }
     .brand { display: none; }
-    #boardWahl { margin-left: 0; }
+    .topbar { flex-wrap: wrap; height: auto; min-height: var(--leiste); padding-top: 8px; padding-bottom: 8px; gap: .5rem; }
+    #modusWahl { margin-left: 0; }
+    #boardWahl { margin-left: .4rem; }
+    #modusWahl a { padding: .3rem .45rem; font-size: 10.5px; }
     #boardWahl button { padding: .3rem .5rem; font-size: 10.5px; }
     #ansichtBtn { bottom: 12px; }
     .farbschema-platz { margin-left: auto; }
@@ -245,6 +253,7 @@
 <body>
 <header class="topbar">
   <span class="brand"><span id="brandName">Uno R3</span> <span class="dim">–</span> Digitaler Zwilling<small>// PINOUT</small></span>
+  <nav id="modusWahl" aria-label="Bereich wählen"><a href="index.html" class="an">PINOUT</a><a href="labor.html" id="zumLabor" title="Steckplatine mit LEDs, Widerständen und Tastern – Code schreiben und ausprobieren">LABOR</a></nav>
   <nav id="boardWahl" aria-label="Board wählen">
     <button data-board="uno">UNO R3</button><button data-board="mega">MEGA</button><button data-board="nano">NANO R4</button><button data-board="unoq">UNO Q</button>
   </nav>
@@ -311,5 +320,6 @@
   </aside>
 </div>
 <script type="module" src="app.js"></script>
+<script>document.getElementById("zumLabor").addEventListener("click", function () { this.href = "labor.html" + location.hash; });</script>
 </body>
 </html>

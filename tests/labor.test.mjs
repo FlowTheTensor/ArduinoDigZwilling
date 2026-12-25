@@ -1,0 +1,70 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { BOARDS } from "../boards.js";
+import { uebersetze, Uebersetzungsfehler } from "../labor/sketch.js";
+import { steckbrett, alleLoecher, berechne } from "../labor/schaltung.js";
+import { beispiele } from "../labor/beispiele.js";
+
+const uno = BOARDS.find((b) => b.id === "uno");
+
+test("Übersetzung behält die Zeilennummern", () => {
+  const src = "// Test\nint a = 5;\n\nvoid setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop()\n{\n  delay(10);\n}\n";
+  const { js } = uebersetze(src);
+  assert.equal(js.split("\n").length, src.split("\n").length);
+  assert.match(js, /async function loop\(\)/);
+  assert.match(js, /await delay\(10\)/);
+});
+
+test("Ganzzahlen werden wie in C behandelt", () => {
+  const { js } = uebersetze("void setup() {\n  int x = 7 / 2;\n  byte b = 250;\n  b = b + 10;\n}\nvoid loop() {}\n");
+  assert.match(js, /let x = __t\(\(7 \/ 2\),'int'\)/);
+  assert.match(js, /b = __t\(\(b \+ 10\),'byte'\)/);
+});
+
+test("fehlendes Semikolon wird mit Zeile gemeldet", () => {
+  assert.throws(() => uebersetze("void setup() {\n  pinMode(13, OUTPUT)\n}\nvoid loop() {}\n"), (e) => e instanceof Uebersetzungsfehler && e.zeile === 2);
+});
+
+test("fehlendes loop() wird gemeldet", () => {
+  assert.throws(() => uebersetze("void setup() {\n}\n"), /loop/);
+});
+
+test("Schleifen geben dem Browser Zeit", () => {
+  const { js } = uebersetze("void setup() {\n  while (digitalRead(2) == HIGH);\n  for (int i = 0; i < 3; i++) {\n  }\n}\nvoid loop() {}\n");
+  assert.match(js, /while \(digitalRead\(2\) == HIGH\)\{ await __tick\(\); \}/);
+  assert.match(js, /for \(let i = .*\) \{ await __tick\(\);/);
+});
+
+const schaltung = (B, teile, pins) => {
+  const sb = steckbrett(B), loecher = alleLoecher(B, sb);
+  return berechne({ loecher, teile, pins, vcc: B.mcu.arch === "stm32" ? 3.3 : 5, gedrueckt: new Set(), kaputt: new Set() });
+};
+
+test("LED mit 220 Ω an 5 V: etwa 12 mA", () => {
+  const b = beispiele(uno).find((x) => x.name.startsWith("LED mit"));
+  const e = schaltung(uno, b.teile.map((t, i) => ({ ...t, id: "t" + i })), { "P:D9": { modus: "OUTPUT", wert: 1, pwm: null } });
+  const led = Object.values(e.ledStrom)[0];
+  assert.ok(led > 0.011 && led < 0.014, `Strom ${led}`);
+  assert.equal(e.warn.length, 0);
+});
+
+test("LED ohne Vorwiderstand brennt durch", () => {
+  const teile = [{ id: "l", typ: "led", a: "p:D13", b: "p:GND_O", farbe: "rot" }];
+  const e = schaltung(uno, teile, { "P:D13": { modus: "OUTPUT", wert: 1, pwm: null } });
+  assert.deepEqual(e.neuKaputt, ["l"]);
+});
+
+test("offener Eingang schwebt, Pull-up liest HIGH", () => {
+  assert.equal(schaltung(uno, [], { "P:D2": { modus: "INPUT" } }).spannung("P:D2"), null);
+  assert.ok(schaltung(uno, [], { "P:D2": { modus: "INPUT_PULLUP" } }).spannung("P:D2") > 4.9);
+});
+
+test("alle Beispiele passen auf jedes Board", () => {
+  for (const B of BOARDS) {
+    const loecher = alleLoecher(B, steckbrett(B));
+    for (const b of beispiele(B)) {
+      for (const t of b.teile) assert.ok(loecher[t.a] && loecher[t.b], `${B.id}: ${b.name}: ${t.a} → ${t.b}`);
+      uebersetze(b.code);
+    }
+  }
+});

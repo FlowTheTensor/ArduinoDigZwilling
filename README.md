@@ -26,6 +26,20 @@ Interaktive 3D-Seite zu vier Arduino-Boards für den Unterricht an der Jakob-Pre
 - **Quellen** sind ausschließlich im Pin-Steckbrief sichtbar. Die Links führen zu den Herstellerunterlagen. Beim Pin und bei den Registern stehen Suchbegriffe für die Dokumente dabei.
 - **Hell/Dunkel-Schalter**, gemeinsame Einstellung mit den anderen Lernsituationen.
 
+## Labor: Steckplatine mit Code
+
+**▶ Labor öffnen:** https://flowthetensor.github.io/ArduinoDigZwilling/labor.html – oder oben auf **LABOR** klicken.
+
+- **Steckbrett** unter dem gewählten Board, dazu **Kabel** (8 Farben), **LEDs** (5 Farben), **Widerstände** (220 Ω … 10 kΩ, mit Farbringen) und **Taster**. Werkzeug wählen und zwei Löcher anklicken; bei der LED zuerst die Anode (+).
+- **2D und 3D**: Umschalter am linken Rand. In beiden Ansichten lässt sich stecken und der Taster drücken.
+- Beim Überfahren eines Lochs leuchten **alle verbundenen Löcher** auf – und bei laufendem Sketch steht die Spannung dabei.
+- **Sketch schreiben und ausführen**: Arduino-Befehle wie `pinMode`, `digitalWrite`, `digitalRead`, `analogWrite` (PWM), `analogRead`, `delay`, `millis`, `Serial`, `attachInterrupt`; Variablen, Funktionen, Felder, `#define`. `int`-Division und Überlauf verhalten sich wie auf dem Controller (beim AVR 16-Bit-`int`). Bei Uno und Mega gehen auch die Register `DDRx`, `PORTx`, `PINx`.
+- **Taster normal oder mit Pull-up**: mit 10-kΩ-Pull-down an 5 V (gedrückt = HIGH) oder gegen GND mit `INPUT_PULLUP` (gedrückt = LOW). Ein offener Eingang liest zufällig 0 oder 1 – wie in echt.
+- **Elektrische Rechnung**: Ströme durch LEDs und Widerstände werden berechnet. Ohne Vorwiderstand **brennt die LED durch**, ein überlasteter Pin und ein Kurzschluss werden gemeldet. Am UNO Q (3,3 V) leuchtet dieselbe LED schwächer.
+- **Fehlermeldungen mit Zeilennummer**, z. B. bei fehlendem Semikolon oder Tippfehler.
+- **Beispiele**: Blink, LED mit Vorwiderstand, PWM-Dimmen, Taster mit Pull-down, Taster mit `INPUT_PULLUP`, Ampel, Interrupt-Zähler, Register-Blink.
+- Schaltung und Code bleiben im Browser gespeichert; **⇩ Speichern** und **⇧ Öffnen** tauschen sie als Datei aus (z. B. zum Abgeben).
+
 ## Lokal starten
 
 Wegen der JavaScript-Module nicht per Doppelklick öffnen, sondern über einen kleinen Webserver im Ordner:
@@ -58,6 +72,9 @@ Jeder Push auf `main` aktualisiert die Seite nach ein bis zwei Minuten.
 | `index.html` | Oberfläche und Design |
 | `app.js` | 3D-Aufbau, Register-Simulation, Signaldiagramme |
 | `boards.js` | alle Board-Daten (automatisch erzeugt) |
+| `labor.html`, `labor/` | Labor: Steckbrett (`schaltung.js`), Sketch-Ausführung (`sketch.js`), 2D- und 3D-Ansicht, Beispiele |
+| `board3d.js` | 3D-Aufbau eines Boards für das Labor |
+| `lib/codemirror/`, `lib/acorn.js` | Code-Editor CodeMirror 5 und Acorn für Syntaxfehler (MIT-Lizenz) |
 | `pins.js` | gemeinsame Definitionen: Fähigkeiten, Register je Controller-Familie, Bus-Texte |
 | `quellen.js` | Herstellerdokumente und Zuordnung zu den vier Boards |
 | `werkzeuge/` | `build.py`, `lesen.py` (CAD-Leser), `uno_pins.json` |
