@@ -296,8 +296,8 @@ export class Laufzeit {
     const eingang = [];
     const Serial = {
       begin() {}, end() {}, flush() {},
-      print(v, b) { hw.seriell(fmt(v, b)); }, println(v = "", b) { hw.seriell(fmt(v, b) + "\n"); },
-      printZeichen(c) { hw.seriell(typeof c === "string" ? c : String.fromCharCode(c)); }, printlnZeichen(c) { this.printZeichen(c); hw.seriell("\n"); },
+      print(v, b) { hw.seriell(fmt(v, b), "tx"); }, println(v = "", b) { hw.seriell(fmt(v, b) + "\n", "tx"); },
+      printZeichen(c) { hw.seriell(typeof c === "string" ? c : String.fromCharCode(c), "tx"); }, printlnZeichen(c) { this.printZeichen(c); hw.seriell("\n", "tx"); },
       available() { return eingang.length; }, read() { return eingang.length ? eingang.shift() : -1; }, peek() { return eingang.length ? eingang[0] : -1; },
       parseInt() { let s = ""; while (eingang.length && !/[\d-]/.test(String.fromCharCode(eingang[0]))) eingang.shift(); while (eingang.length && /[\d-]/.test(String.fromCharCode(eingang[0]))) s += String.fromCharCode(eingang.shift()); return parseInt(s) || 0; },
       readString() { const s = String.fromCharCode(...eingang); eingang.length = 0; return s; },

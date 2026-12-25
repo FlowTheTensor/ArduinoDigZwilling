@@ -32,7 +32,9 @@ Interaktive 3D-Seite zu vier Arduino-Boards für den Unterricht an der Jakob-Pre
 
 - **Steckbrett** unter dem gewählten Board, dazu **Kabel** (8 Farben), **LEDs** (5 Farben), **Widerstände** (220 Ω … 10 kΩ, mit Farbringen) und **Taster mit vier Beinen**. Werkzeug wählen und zwei Löcher anklicken; bei der LED zuerst die Anode (+). Der Taster braucht nur einen Klick und sitzt am besten über der Mittelrinne.
 - **Bedienung**: Bauteile anklicken wählt sie aus, ziehen verschiebt sie (bei Kabeln am Ende ziehen versetzt nur dieses Ende), **Entf** löscht. Die rote Tasterkappe anklicken drückt den Taster – mit jedem Werkzeug. **Strg+Z** / **Strg+Y** macht rückgängig bzw. wiederholt, **Esc** schaltet zurück auf Auswahl. Kurztasten: A, K, L, W, T.
-- **2D und 3D**: Umschalter am linken Rand. Beide Ansichten können alles.
+- **2D und 3D**: Umschalter oben rechts in der Ansicht (Standard: 3D). Beide Ansichten können alles. Beim Ziehen eines Bauteils leuchten die Löcher grün, mit denen es verbunden wird.
+- **Editor-Bereich anpassen**: Den Rand links neben dem Editor und die Leiste unter dem Editor ziehen. **⧉ Abdocken** macht aus Editor und Monitor ein freies Fenster: Titelleiste ziehen verschiebt es, an den Rändern lässt es sich größer ziehen, Doppelklick maximiert.
+- Die **TX- und RX-LEDs** am Board blinken bei `Serial`-Ausgaben bzw. wenn Text an den Arduino gesendet wird.
 - Beim Überfahren eines Lochs leuchten **alle verbundenen Löcher** auf – und bei laufendem Sketch steht die Spannung dabei.
 - **Sketch schreiben und ausführen**: Arduino-Befehle wie `pinMode`, `digitalWrite`, `digitalRead`, `analogWrite` (PWM), `analogRead`, `delay`, `millis`, `Serial`, `attachInterrupt`; Variablen, Funktionen, Felder, `#define`. `int`-Division und Überlauf verhalten sich wie auf dem Controller (beim AVR 16-Bit-`int`). Bei Uno und Mega gehen auch die Register `DDRx`, `PORTx`, `PINx`.
 - **Taster normal oder mit Pull-up**: mit 10-kΩ-Pull-down an 5 V (gedrückt = HIGH) oder gegen GND mit `INPUT_PULLUP` (gedrückt = LOW). Ein offener Eingang liest zufällig 0 oder 1 – wie in echt.

@@ -199,7 +199,7 @@ export class Ansicht3D {
       }
       if (o.kappe) o.kappe.position.y = o.y0 - (z.gedrueckt.has(id) ? 0.09 : 0);
     });
-    if (this.modell) { this.modell.ledSetzen("L", z.ledL, 0xffc531); }
+    if (this.modell) { this.modell.ledSetzen("L", z.ledL, 0xffc531); this.modell.ledSetzen("TX", z.ledTX, 0xffc531); this.modell.ledSetzen("RX", z.ledRX, 0xffc531); }
   }
 
   hoverZeigen(ids) {

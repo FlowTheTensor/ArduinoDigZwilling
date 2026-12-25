@@ -78,6 +78,7 @@ const ctrl = {
   },
   // beim Ziehen: Loch unter dem Zeiger
   ziehen(loch) {
+    $("#tip").hidden = true;
     const zg = L.zug; if (!zg || !loch || loch === zg.ziel) return;
     zg.ziel = loch;
     const t = L.teile.find((q) => q.id === zg.teil);
@@ -86,10 +87,12 @@ const ctrl = {
     L.vorschau = neu.ok ? L.teile.map((q) => (q.id === t.id ? neu.teil : q)) : null;
     status(neu.ok ? `${ctrl.teilText(neu.teil)}` : neu.grund);
     zeichnen();
+    verbundeneZeigen(neu.ok ? neu.teil : null);
   },
   ziehEnde(abbrechen) {
     const zg = L.zug; L.zug = null;
     const vorher = L.vorschau; L.vorschau = null;
+    ansichten().forEach((a) => a.hoverZeigen([]));
     if (!zg) return;
     if (!abbrechen && zg.neu && vorher && zg.ziel !== zg.start) {
       L.teile = L.teile.map((q) => (q.id === zg.teil ? zg.neu : q));
@@ -195,6 +198,13 @@ function verschoben(t, ende, start, ziel) {
   return { ok: true, teil: neu };
 }
 function status(t) { $("#statusZeile").innerHTML = t; }
+// beim Ziehen: alle Löcher grün zeigen, die mit einem Bein des Bauteils verbunden sind
+function verbundeneZeigen(t) {
+  if (!t) { ansichten().forEach((a) => a.hoverZeigen([])); return; }
+  const gr = gruppen(L.loecher, L.vorschau || L.teile), wurzeln = new Set(beine(t).map((q) => gr(q)));
+  const ids = Object.keys(L.loecher).filter((id) => wurzeln.has(gr(id)));
+  ansichten().forEach((a) => a.hoverZeigen(ids));
+}
 function entfernen(id) {
   L.teile = L.teile.filter((t) => t.id !== id); L.gedrueckt.delete(id); L.kaputt.delete(id);
   if (L.auswahl === id) L.auswahl = null;
@@ -239,6 +249,14 @@ function rechnen() {
   L.ergebnis = e;
   planeAnzeige();
 }
+// TX/RX-LEDs: leuchten kurz bei jeder Übertragung (wie auf dem echten Board)
+L.serLed = { TX: 0, RX: 0 };
+const serTimer = {};
+function blinken(rolle) {
+  if (!L.serLed[rolle]) { L.serLed[rolle] = 1; planeAnzeige(); }
+  clearTimeout(serTimer[rolle]);
+  serTimer[rolle] = setTimeout(() => { L.serLed[rolle] = 0; planeAnzeige(); }, 90);
+}
 let anzeigeGeplant = false;
 function planeAnzeige() {
   if (anzeigeGeplant) return; anzeigeGeplant = true;
@@ -249,7 +267,7 @@ function anzeigen() {
   const lp = L.B.leds.ledPin;
   const zL = lp ? L.pinZustand["P:" + lp] : null;
   const ledL = lp ? !!(zL && zL.modus === "OUTPUT" && zL.wert) : !!L.ledIntern;
-  const z = { ledHell: e.ledHell, kaputt: L.kaputt, gedrueckt: L.gedrueckt, ledL };
+  const z = { ledHell: e.ledHell, kaputt: L.kaputt, gedrueckt: L.gedrueckt, ledL, ledTX: !!L.serLed.TX, ledRX: !!L.serLed.RX };
   ansichten().forEach((a) => a.aktualisiere(z));
   const warn = [...new Map(e.warn.map((w) => [w.text, w])).values()];
   $("#warnungen").innerHTML = warn.map((w) => `<div class="warnung">⚠ ${w.text}</div>`).join("");
@@ -292,7 +310,8 @@ const hw = {
     return u > vcc() * 0.6 ? 1 : u < vcc() * 0.3 ? 0 : Math.random() < 0.5 ? 1 : 0;
   },
   spannung: (netz) => L.ergebnis?.spannung(netz),
-  seriell(text) {
+  seriell(text, quelle) {
+    if (quelle === "tx") blinken("TX");
     const m = $("#monitor");
     const unten = m.scrollTop + m.clientHeight >= m.scrollHeight - 4;
     m.textContent = (m.textContent + text).slice(-20000);
@@ -427,8 +446,99 @@ function editorAufbauen() {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Fenster: Breite/Höhe ziehen, Editor abdocken (wie Fenster unter Windows)
+// ---------------------------------------------------------------------------
+function ziehen(el, klasse, start, bewege, ende) {
+  el.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || e.target.closest("button")) return;
+    e.preventDefault(); el.setPointerCapture(e.pointerId);
+    const s = start(e); if (s === false) return;
+    el.classList.add("zieht"); document.body.classList.add(klasse);
+    const mv = (ev) => bewege(ev, s);
+    const up = () => { el.classList.remove("zieht"); document.body.classList.remove(klasse); el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); ende && ende(); };
+    el.addEventListener("pointermove", mv); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+  });
+}
+const EDITOR_STD = 360;
+function editorHoehe(h) {
+  h = Math.max(120, Math.min(2400, Math.round(h)));
+  if (editor) editor.setSize(null, h); else $("#editor textarea").style.height = h + "px";
+  L.fenster.editorH = h;
+}
+function fensterSpeichern() { speicher.schreib("arduino-labor-fenster", L.fenster); }
+function fensterAufbauen() {
+  const lab = $("#labor"), seite = $("#codeSeite");
+  L.fenster = { breite: null, editorH: EDITOR_STD, frei: false, x: null, y: null, w: 540, h: null, max: false, ...(speicher.lies("arduino-labor-fenster") || {}) };
+  const breiteSetzen = (w) => {
+    if (w == null) { lab.style.removeProperty("--codeBreite"); L.fenster.breite = null; return; }
+    w = Math.max(300, Math.min(innerWidth - 360, Math.round(w)));
+    lab.style.setProperty("--codeBreite", w + "px"); L.fenster.breite = w;
+  };
+  const nachher = () => { editor && editor.refresh(); fensterSpeichern(); };
+  // Breite: Trenner links neben dem Editor
+  const ts = $("#trennerSeite");
+  ziehen(ts, "zieht-x", () => ({ rechts: lab.getBoundingClientRect().right }), (e, s) => breiteSetzen(s.rechts - e.clientX - 3), nachher);
+  ts.addEventListener("dblclick", () => { breiteSetzen(null); nachher(); });
+  // Höhe des Editors: Leiste darunter
+  const te = $("#trennerEditor");
+  ziehen(te, "zieht-y", (e) => ({ y: e.clientY, h: (editor ? editor.getWrapperElement() : $("#editor textarea")).offsetHeight }), (e, s) => editorHoehe(s.h + e.clientY - s.y), nachher);
+  te.addEventListener("dblclick", () => { editorHoehe(EDITOR_STD); nachher(); });
+
+  // Freies Fenster
+  const F = L.fenster;
+  const lage = () => {
+    if (!F.frei) { ["left", "top", "width", "height"].forEach((k) => seite.style.removeProperty(k)); return; }
+    const oben = 4, W = innerWidth, H = innerHeight;
+    let x, y, w, h;
+    if (F.max) { x = 6; y = oben + 50; w = W - 12; h = H - y - 6; }
+    else {
+      w = Math.max(320, Math.min(W - 8, F.w || 540)); h = Math.max(240, Math.min(H - oben - 4, F.h || H - 120));
+      x = F.x ?? W - w - 24; y = F.y ?? 80;
+      x = Math.max(-w + 120, Math.min(W - 120, x)); y = Math.max(oben, Math.min(H - 40, y));   // Titelleiste bleibt erreichbar
+      F.x = x; F.y = y; F.w = w; F.h = h;
+    }
+    Object.assign(seite.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+  };
+  const frei = (an) => {
+    F.frei = an; seite.classList.toggle("frei", an); lab.classList.toggle("frei", an);
+    lage(); nachher();
+    status(an ? "Editor abgedockt – Titelleiste ziehen zum Verschieben, Ränder ziehen zum Vergrößern." : "Editor angedockt.");
+  };
+  $("#abdocken").addEventListener("click", () => frei(true));
+  $("#andocken").addEventListener("click", () => frei(false));
+  const maxi = () => { F.max = !F.max; lage(); nachher(); };
+  $("#maximieren").addEventListener("click", maxi);
+  const kopf = $("#fensterKopf");
+  kopf.addEventListener("dblclick", (e) => { if (!e.target.closest("button")) maxi(); });
+  ziehen(kopf, "zieht-frei", (e) => {
+    if (F.max) { const r = seite.getBoundingClientRect(), anteil = (e.clientX - r.left) / r.width; F.max = false; lage(); F.x = e.clientX - F.w * anteil; F.y = e.clientY - 15; lage(); }
+    return { mx: e.clientX, my: e.clientY, x: F.x, y: F.y };
+  }, (e, s) => { F.x = s.x + e.clientX - s.mx; F.y = s.y + e.clientY - s.my; lage(); }, nachher);
+  document.querySelectorAll("#codeSeite .rand").forEach((r) => {
+    const rich = r.dataset.r;
+    ziehen(r, "zieht-frei", (e) => {
+      if (F.max) return false;
+      return { mx: e.clientX, my: e.clientY, x: F.x, y: F.y, w: F.w, h: F.h };
+    }, (e, s) => {
+      const dx = e.clientX - s.mx, dy = e.clientY - s.my;
+      if (rich.includes("e")) F.w = Math.max(320, s.w + dx);
+      if (rich.includes("s")) F.h = Math.max(240, s.h + dy);
+      if (rich.includes("w")) { F.w = Math.max(320, s.w - dx); F.x = s.x + s.w - F.w; }
+      if (rich.includes("n")) { F.h = Math.max(240, s.h - dy); F.y = s.y + s.h - F.h; }
+      lage();
+    }, nachher);
+  });
+  addEventListener("resize", () => { lage(); if (F.breite) breiteSetzen(F.breite); });
+  // gespeicherten Zustand wiederherstellen
+  if (F.breite) breiteSetzen(F.breite);
+  editorHoehe(F.editorH || EDITOR_STD);
+  if (F.frei && matchMedia("(min-width: 901px)").matches) frei(true); else F.frei = false;
+}
+
 function start() {
   editorAufbauen();
+  fensterAufbauen();
   L.v2 = new Ansicht2D($("#ansicht2d"), ctrl);
   werkzeugeAufbauen();
   document.querySelectorAll("#ansichtWahl button").forEach((b) => b.addEventListener("click", () => ansichtWaehlen(b.dataset.ansicht)));
@@ -458,7 +568,7 @@ function start() {
     } catch (err) { status(`Datei konnte nicht geladen werden: ${err.message}`); }
     e.target.value = "";
   });
-  $("#senden").addEventListener("click", () => { const t = $("#sendeText").value; if (L.laufzeit?.sende) { L.laufzeit.sende(t + "\n"); hw.seriell(`> ${t}\n`); } $("#sendeText").value = ""; });
+  $("#senden").addEventListener("click", () => { const t = $("#sendeText").value; if (L.laufzeit?.sende) { L.laufzeit.sende(t + "\n"); blinken("RX"); hw.seriell(`> ${t}\n`); } $("#sendeText").value = ""; });
   $("#sendeText").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#senden").click(); });
   $("#monitorLeeren").addEventListener("click", () => ($("#monitor").textContent = ""));
   document.addEventListener("keydown", (e) => {
@@ -483,7 +593,7 @@ function start() {
   let id = location.hash.slice(1);
   if (!BOARDS.some((b) => b.id === id)) { try { id = localStorage.getItem("arduino-zwilling-board"); } catch (e) { id = null; } }
   boardLaden(id || "uno");
-  if (speicher.lies("arduino-labor-ansicht") === "3d") ansichtWaehlen("3d");
+  ansichtWaehlen(speicher.lies("arduino-labor-ansicht") === "2d" ? "2d" : "3d");   // Standard: 3D
 }
 start();
 window.__labor = { L, ctrl, zurueck, verlauf, starten, stoppen, boardLaden };

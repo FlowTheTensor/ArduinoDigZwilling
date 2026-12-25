@@ -217,11 +217,12 @@ def typ_std(ref, c):
     if ref.startswith('Y') and 'RESONATOR' in pk: return 'resonator'
     if ref.startswith('Y'): return 'quarzsmd'
     if ref in ('RESET', 'PB1', 'JBTN1') or 'TS42' in pk or 'PUSHBUTTON' in d: return 'taster'
+    if ref in ('L', 'TX', 'RX', 'ON'): return 'led'   # vor 'R…', sonst wird RX zum Widerstand
     if ref.startswith('RN'): return 'rnetz'
     if ref.startswith('R'): return 'widerstand'
     if ref.startswith('C'): return 'kondensator'
     if ref.startswith('F'): return 'sicherung'
-    if ref in ('L', 'TX', 'RX', 'ON') or 'LED' in pk + d: return 'led'
+    if 'LED' in pk + d: return 'led'
     if ref.startswith('L'): return 'spule'
     if ref.startswith('Z'): return 'varistor'
     if ref.startswith('D'): return 'diode'

@@ -228,7 +228,7 @@ export class Ansicht2D {
     });
     const BL = this.B.leds;
     const setze = (rolle, an, farbe) => { const ref = BL[rolle]; const c = ref && this.boardLeds[ref]; if (c) { c.setAttribute("opacity", an ? 0.9 : 0); c.setAttribute("fill", farbe); } };
-    setze("ON", true, "#35ff6a"); setze("L", z.ledL, "#ffc531");
+    setze("ON", true, "#35ff6a"); setze("L", z.ledL, "#ffc531"); setze("TX", z.ledTX, "#ffc531"); setze("RX", z.ledRX, "#ffc531");
   }
 
   hoverZeigen(ids) {
