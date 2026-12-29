@@ -31,6 +31,7 @@ Interaktive 3D-Seite zu vier Arduino-Boards für den Unterricht an der Jakob-Pre
 **▶ Labor öffnen:** https://flowthetensor.github.io/ArduinoDigZwilling/labor.html – oder oben auf **LABOR** klicken.
 
 - **Steckbrett** unter dem gewählten Board, dazu **Kabel** (8 Farben), **LEDs** (5 Farben), **Widerstände** (220 Ω … 10 kΩ, mit Farbringen) und **Taster mit vier Beinen**. Werkzeug wählen und zwei Löcher anklicken; bei der LED zuerst die Anode (+). Der Taster braucht nur einen Klick und sitzt am besten über der Mittelrinne.
+- **Steckbrett-Größe**: Mit **+** und **−** an der rechten Kante des Steckbretts wird es um 5 Spalten länger oder kürzer (10 bis 100 Spalten). Kürzer geht nur, wenn in den wegfallenden Spalten nichts steckt.
 - **Bedienung**: Bauteile anklicken wählt sie aus, ziehen verschiebt sie (bei Kabeln am Ende ziehen versetzt nur dieses Ende), **Entf** löscht. Die rote Tasterkappe anklicken drückt den Taster – mit jedem Werkzeug. **Strg+Z** / **Strg+Y** macht rückgängig bzw. wiederholt, **Esc** schaltet zurück auf Auswahl. Kurztasten: A, K, L, W, T.
 - **2D und 3D**: Umschalter oben rechts in der Ansicht (Standard: 3D). Beide Ansichten können alles. Beim Ziehen eines Bauteils leuchten die Löcher grün, mit denen es verbunden wird.
 - **Editor-Bereich anpassen**: Den Rand links neben dem Editor und die Leiste unter dem Editor ziehen. **⧉ Abdocken** macht aus Editor und Monitor ein freies Fenster: Titelleiste ziehen verschiebt es, an den Rändern lässt es sich größer ziehen, Doppelklick maximiert.
@@ -40,8 +41,21 @@ Interaktive 3D-Seite zu vier Arduino-Boards für den Unterricht an der Jakob-Pre
 - **Taster normal oder mit Pull-up**: mit 10-kΩ-Pull-down an 5 V (gedrückt = HIGH) oder gegen GND mit `INPUT_PULLUP` (gedrückt = LOW). Ein offener Eingang liest zufällig 0 oder 1 – wie in echt.
 - **Elektrische Rechnung**: Ströme durch LEDs und Widerstände werden berechnet. Ohne Vorwiderstand **brennt die LED durch**, ein überlasteter Pin und ein Kurzschluss werden gemeldet. Am UNO Q (3,3 V) leuchtet dieselbe LED schwächer.
 - **Fehlermeldungen mit Zeilennummer**, z. B. bei fehlendem Semikolon oder Tippfehler.
-- **Beispiele**: Blink, LED mit Vorwiderstand, PWM-Dimmen, Taster mit Pull-down, Taster mit `INPUT_PULLUP`, Ampel, Interrupt-Zähler, Register-Blink.
+- **Beispiele**: Blink, LED mit Vorwiderstand, PWM-Dimmen, Taster mit Pull-down, Taster mit `INPUT_PULLUP`, Ampel, Interrupt-Zähler, Register-Blink, Fußgängerampel (Aufbau mit Pull-up oder Pull-down), erste Schritte in Assembler.
+- **Lösungen für Lehrkräfte**: Mit `labor.html?loesungen` erscheinen zusätzlich Lösungen zur Fußgängerampel (mit `delay`, mit Interrupt bei Pull-up und Pull-down, in Assembler). Ohne den Zusatz sehen die Schüler sie nicht.
 - Schaltung und Code bleiben im Browser gespeichert; **⇩ Speichern** und **⇧ Öffnen** tauschen sie als Datei aus (z. B. zum Abgeben).
+
+## Inline-Assembler (nur UNO)
+
+Im Labor lässt sich der UNO auch in Assembler programmieren – mit `asm volatile("…");` wie in der Arduino-IDE.
+
+- Befehle in `setup()` und `loop()`, Unterprogramme auch **außerhalb aller Funktionen** (z. B. ein eigenes `delay:` mit `rcall`/`ret`). Labels gelten im ganzen Programm.
+- Der Simulator rechnet den ATmega328P nach: 32 Register, Statusregister **SREG** mit allen Flags, Stapel, und er **zählt die Takte bei 16 MHz**. Eine selbst geschriebene Zählschleife dauert deshalb so lange wie auf dem echten Board.
+- Unterstützt werden die üblichen Befehle, u. a. `sbi`, `cbi`, `in`, `out`, `ldi`, `mov`, `andi`, `ori`, `cpi`, `cp`, `add`, `sub`, `inc`, `dec`, `lsl`, `lsr`, `breq`, `brne`, `brcs`/`brlo`, `brcc`/`brsh`, `rjmp`, `rcall`, `ret`, `push`, `pop`, `sbis`/`sbic`, `nop`, `sei`/`cli`, `lds`/`sts`.
+- **Fehler wie beim echten Assembler**, auf Deutsch und mit Zeile: `ldi` mit r0–r15, `sbi` mit einer Adresse über 0x1F, unbekanntes Label, Label doppelt, `PORTD` statt `0x0B`, fehlendes `ret`, Stapelüberlauf.
+- Operanden wie `"I" (_SFR_IO_ADDR(PORTD))` werden eingesetzt.
+- Externe Interrupts auch über Register: `EICRA`, `EIMSK`, `sei()` und `ISR(INT0_vect) { … }`.
+- Rechts erscheint bei Assembler-Code die Anzeige **AVR-Register** (r16–r31, SREG, Stapelzeiger, Takte). Unter „Assembler auf dem UNO“ stehen die Port-Adressen und die wichtigsten Befehle.
 
 ## Lokal starten
 
@@ -76,6 +90,7 @@ Jeder Push auf `main` aktualisiert die Seite nach ein bis zwei Minuten.
 | `app.js` | 3D-Aufbau, Register-Simulation, Signaldiagramme |
 | `boards.js` | alle Board-Daten (automatisch erzeugt) |
 | `labor.html`, `labor/` | Labor: Steckbrett (`schaltung.js`), Sketch-Ausführung (`sketch.js`), 2D- und 3D-Ansicht, Beispiele |
+| `labor/avr.js` | Inline-Assembler für den UNO: Assembler und Befehls-Interpreter des ATmega328P |
 | `board3d.js` | 3D-Aufbau eines Boards für das Labor |
 | `lib/codemirror/`, `lib/acorn.js` | Code-Editor CodeMirror 5 und Acorn für Syntaxfehler (MIT-Lizenz) |
 | `pins.js` | gemeinsame Definitionen: Fähigkeiten, Register je Controller-Familie, Bus-Texte |

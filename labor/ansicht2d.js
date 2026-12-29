@@ -45,7 +45,7 @@ export class Ansicht2D {
     const ox = vb.x - (r.width * s - vb.w) / 2, oy = vb.y - (r.height * s - vb.h) / 2;
     return { x: ox + (e.clientX - r.left) * s, y: oy + (e.clientY - r.top) * s };
   }
-  vbSetzen() { const v = this.vb; this.svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`); }
+  vbSetzen() { const v = this.vb; this.svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`); this.ctrl.ansichtBewegt?.(); }
   einpassen(neu = true) {
     if (!this.rahmen) return;
     if (neu || !this._eingepasst) {
@@ -56,7 +56,7 @@ export class Ansicht2D {
     this.vbSetzen();
   }
 
-  aufbauen(B, sb, loecher) {
+  aufbauen(B, sb, loecher, behalteAnsicht = false) {
     this.B = B; this.sb = sb; this.loecher = loecher;
     const svg = this.svg; svg.innerHTML = "";
     el("defs", {}, svg).innerHTML = `
@@ -98,7 +98,7 @@ export class Ansicht2D {
       [rb.x1 + 1.8, rb.x2 - 1.8].forEach((x) => { const t = el("text", { x, y: -y + 0.9, "text-anchor": "middle", "font-size": 2.4, fill: plus ? "#d92b2b" : "#2e6fd8", "font-family": "JetBrains Mono, monospace", "font-weight": 700 }, gBrett); t.textContent = plus ? "+" : "−"; });
     });
     const schrift = { "font-size": 1.5, fill: "#8a8578", "font-family": "JetBrains Mono, monospace", "text-anchor": "middle" };
-    for (let c = 1; c <= 30; c++) if (c === 1 || c % 5 === 0) {
+    for (let c = 1; c <= sb.spalten; c++) if (c === 1 || c % 5 === 0) {
       const x = sb.x1 + (c - 1) * 2.54;
       el("text", { ...schrift, x, y: -(ry.a - 2.6) }, gBrett).textContent = c;
       el("text", { ...schrift, x, y: -(ry.j + 1.9) }, gBrett).textContent = c;
@@ -135,7 +135,14 @@ export class Ansicht2D {
     this.gTeile = el("g", { id: "teile" }, svg);
     this.gHover = el("g", { "pointer-events": "none" }, svg);
     this.vorschauLinie = el("line", { stroke: "var(--akzent)", "stroke-width": 0.5, "stroke-dasharray": "1 .7", visibility: "hidden", "pointer-events": "none" }, svg);
-    this.einpassen(true);
+    if (behalteAnsicht && this.vb) this.vbSetzen(); else this.einpassen(true);
+  }
+  // Bildschirmposition der rechten Brettkante (für die Knöpfe + / −)
+  brettKante() {
+    if (!this.sb || this.svg.style.display === "none") return null;
+    const rb = this.sb.rahmen, m = this.svg.getScreenCTM(); if (!m) return null;
+    const p = new DOMPoint(rb.x2, -(rb.y1 + rb.y2) / 2).matrixTransform(m);
+    return { x: p.x, y: p.y };
   }
 
   // Bauteile zeichnen

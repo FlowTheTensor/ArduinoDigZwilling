@@ -2,7 +2,7 @@
 // labor.js – Steckplatine: Bauteile stecken, Sketch schreiben und ausführen
 // =============================================================================
 import { BOARDS } from "../boards.js";
-import { steckbrett, alleLoecher, berechne, gruppen, pinNetz, beine, BEINE, TASTER_BREITE, TASTER_HOEHE, LED_FARBEN, KABEL_FARBEN, WIDERSTAENDE, ohmText } from "./schaltung.js";
+import { steckbrett, SPALTEN, SPALTEN_MIN, SPALTEN_MAX, SPALTEN_SCHRITT, alleLoecher, berechne, gruppen, pinNetz, beine, BEINE, TASTER_BREITE, TASTER_HOEHE, LED_FARBEN, KABEL_FARBEN, WIDERSTAENDE, ohmText } from "./schaltung.js";
 import { Laufzeit, Uebersetzungsfehler } from "./sketch.js";
 import { Ansicht2D } from "./ansicht2d.js";
 import { Ansicht3D } from "./ansicht3d.js";
@@ -32,6 +32,7 @@ const codeSetzen = (t) => (editor ? editor.setValue(t) : ($("#editor textarea").
 // Klick auf ein Bauteil wählt es aus (in jedem Werkzeug), Ziehen verschiebt es,
 // Klick auf die Tasterkappe drückt den Taster, Klick auf ein freies Loch steckt.
 // ---------------------------------------------------------------------------
+let knopfGeplant = false;
 const neueId = () => "t" + Math.random().toString(36).slice(2, 8);
 const ctrl = {
   get werkzeug() { return L.werkzeug; },
@@ -101,6 +102,7 @@ const ctrl = {
     } else zeichnen();
   },
   tasterLos(id) { ctrl.taster(id, false); },
+  ansichtBewegt() { if (!knopfGeplant) { knopfGeplant = true; requestAnimationFrame(() => { knopfGeplant = false; brettKnoepfe(); }); } },
 
   klickLoch(id) {
     const wz = L.werkzeug.typ;
@@ -136,6 +138,8 @@ const ctrl = {
     L.laufzeit?.pruefeInterrupts?.();
   },
 };
+// Lösungen erscheinen nur mit labor.html?loesungen in der Beispiel-Liste
+const LOESUNGEN = new URLSearchParams(location.search).has("loesungen");
 const ansichten = () => [L.v2, L.v3].filter(Boolean);
 function belegt(id, ausser) { return L.teile.some((t) => t.id !== ausser && beine(t).includes(id)); }
 function lochName(id) {
@@ -216,7 +220,7 @@ function entfernen(id) {
 // ---------------------------------------------------------------------------
 const verlauf = { liste: [], pos: -1 };
 function verlaufMerken() {
-  const s = JSON.stringify(L.teile);
+  const s = JSON.stringify({ teile: L.teile, spalten: L.spalten });
   if (verlauf.liste[verlauf.pos] === s) return;
   verlauf.liste = verlauf.liste.slice(0, verlauf.pos + 1); verlauf.liste.push(s);
   if (verlauf.liste.length > 200) verlauf.liste.shift();
@@ -227,7 +231,10 @@ function verlaufNeu() { verlauf.liste = []; verlauf.pos = -1; verlaufMerken(); }
 function zurueck(schritt) {
   const p = verlauf.pos + schritt;
   if (p < 0 || p >= verlauf.liste.length) return status(schritt < 0 ? "Nichts mehr rückgängig zu machen." : "Nichts zum Wiederholen.");
-  verlauf.pos = p; L.teile = JSON.parse(verlauf.liste[p]);
+  verlauf.pos = p;
+  const st = JSON.parse(verlauf.liste[p]);
+  L.teile = st.teile;
+  if (st.spalten !== L.spalten) brettNeu(st.spalten);
   L.auswahl = null; L.erster = null;
   L.gedrueckt.forEach((id) => { if (!L.teile.some((t) => t.id === id)) L.gedrueckt.delete(id); });
   status(schritt < 0 ? "Rückgängig gemacht." : "Wiederholt.");
@@ -292,7 +299,42 @@ function zeichnen() {
   planeAnzeige();
 }
 function geaendert() { verlaufMerken(); speichern(); zeichnen(); rechnen(); }
-function speichern() { speicher.schreib("arduino-labor-" + L.B.id, { teile: L.teile, code: codeLesen() }); }
+function speichern() { speicher.schreib("arduino-labor-" + L.B.id, { teile: L.teile, code: codeLesen(), spalten: L.spalten }); }
+
+// ---------------------------------------------------------------------------
+// Größe des Steckbretts (Knöpfe + / − an der rechten Kante)
+// ---------------------------------------------------------------------------
+function brettNeu(spalten, behalte = true) {
+  L.spalten = spalten;
+  L.sb = steckbrett(L.B, spalten);
+  L.loecher = alleLoecher(L.B, L.sb);
+  L.v2.aufbauen(L.B, L.sb, L.loecher, false);          // 2D: neu einpassen, damit das ganze Brett zu sehen ist
+  if (L.v3) L.v3.aufbauen(L.B, L.sb, L.loecher, behalte);
+  $("#brettSpalten").textContent = spalten;
+  $("#brettPlus").disabled = spalten >= SPALTEN_MAX;
+  $("#brettMinus").disabled = spalten <= SPALTEN_MIN;
+  zeichnen(); rechnen(); ctrl.ansichtBewegt();
+}
+function brettGroesse(richtung) {
+  const neu = Math.max(SPALTEN_MIN, Math.min(SPALTEN_MAX, L.spalten + richtung * SPALTEN_SCHRITT));
+  if (neu === L.spalten) return;
+  if (neu < L.spalten) {
+    const belegt = L.teile.flatMap(beine).map((q) => L.loecher[q]).filter((l) => l && l.art !== "pin" && l.spalte > neu);
+    if (belegt.length) return status(`Das Steckbrett kann nicht kürzer werden: In Spalte ${Math.max(...belegt.map((l) => l.spalte))} steckt noch etwas.`);
+  }
+  brettNeu(neu);
+  verlaufMerken(); speichern();
+  status(`Steckbrett mit ${neu} Spalten.`);
+}
+function brettKnoepfe() {
+  const k = $("#brettGroesse"), a = L.ansicht === "3d" ? L.v3 : L.v2, p = a && a.brettKante();
+  const r = $("#buehne").getBoundingClientRect();
+  if (!p) { k.hidden = true; return; }
+  k.hidden = false;
+  // an der Brettkante – liegt sie außerhalb, bleiben die Knöpfe am Rand sichtbar
+  k.style.left = Math.max(4, Math.min(r.width - k.offsetWidth - 4, p.x - r.left + 8)) + "px";
+  k.style.top = Math.max(50, Math.min(r.height - k.offsetHeight - 40, p.y - r.top - k.offsetHeight / 2)) + "px";
+}
 
 // ---------------------------------------------------------------------------
 // Sketch ausführen
@@ -344,12 +386,34 @@ async function starten() {
   const lz = new Laufzeit(L.B, hw);
   L.laufzeit = lz;
   laufAnzeige(true);
-  try { await lz.starte(codeLesen()); }
+  const lauf = lz.starte(codeLesen());               // läuft bis zum ersten await synchron: danach ist lz.avr da
+  registerAnzeigen(lz, true);
+  const uhr = setInterval(() => registerAnzeigen(lz), 120);
+  try { await lauf; }
   catch (e) {
     if (e instanceof Uebersetzungsfehler) fehlerZeigen(e.message, e.zeile);
     else fehlerZeigen(e.message);
   }
+  clearInterval(uhr); registerAnzeigen(lz);
   if (L.laufzeit === lz) laufAnzeige(false);
+}
+// Register r0–r31, SREG und Takte während Assembler läuft
+let regAlt = [];
+function registerAnzeigen(lz, neu) {
+  const feld = $("#asmFeld");
+  if (neu) { feld.hidden = !lz.hatAsm; regAlt = []; }
+  if (!lz.hatAsm || !lz.avr) return;
+  const m = lz.avr.mem;
+  const liste = [...new Set([...[...lz.avr.benutzt].filter((r) => r < 16), ...Array.from({ length: 16 }, (_, i) => 16 + i)])].sort((a, b) => a - b);
+  $("#asmReg").innerHTML = liste.map((r) => {
+    const v = m[r], geaendert = regAlt[r] != null && regAlt[r] !== v;
+    return `<div class="r${geaendert ? " neu" : ""}" title="r${r} = ${v} = 0b${v.toString(2).padStart(8, "0")}"><b>r${r}</b><span>0x${v.toString(16).toUpperCase().padStart(2, "0")}</span><span>${v}</span></div>`;
+  }).join("");
+  liste.forEach((r) => { regAlt[r] = m[r]; });
+  const sreg = m[0x5F];
+  $("#asmFlags").innerHTML = "<em>SREG</em>" + "ITHSVNZC".split("").map((f, i) => `<span class="${(sreg >> (7 - i)) & 1 ? "an" : ""}" title="${{ I: "Interrupts an", T: "Bit-Speicher", H: "halber Übertrag", S: "Vorzeichen", V: "Überlauf", N: "negativ", Z: "Null (zero)", C: "Übertrag (carry)" }[f]}">${f}</span>`).join("");
+  const t = lz.avr.takte, sp = lz.avr.SP;
+  $("#asmInfo").innerHTML = `Takte: ${t.toLocaleString("de-DE")} = ${(t / 16e6).toLocaleString("de-DE", { maximumFractionDigits: 3 })} s bei 16 MHz<br>SP: 0x${sp.toString(16).toUpperCase().padStart(4, "0")}${sp < 0x8FF ? ` (${(0x8FF - sp)} Byte auf dem Stapel)` : ""}${lz.avr.letzteZeile ? ` · Zeile ${lz.avr.letzteZeile}` : ""}`;
 }
 function stoppen() {
   if (L.laufzeit) { L.laufzeit.stoppe(); L.laufzeit = null; }
@@ -371,22 +435,27 @@ function boardLaden(id) {
   document.querySelector('#modusWahl a[data-modus="pinout"]').href = "index.html#" + L.B.id;
   $("#brandName").textContent = L.B.titel.replace("Arduino ", "").replace(" Rev3", "");
   document.title = `${L.B.titel} – Labor`;
-  L.sb = steckbrett(L.B);
+  const gespeichert = speicher.lies("arduino-labor-" + L.B.id);
+  L.spalten = Math.max(SPALTEN_MIN, Math.min(SPALTEN_MAX, +gespeichert?.spalten || SPALTEN));
+  L.sb = steckbrett(L.B, L.spalten);
   L.loecher = alleLoecher(L.B, L.sb);
   L.gedrueckt.clear(); L.kaputt.clear(); L.auswahl = null; L.erster = null;
-  const gespeichert = speicher.lies("arduino-labor-" + L.B.id);
-  const bsp = beispiele(L.B);
+  const bsp = beispiele(L.B, { loesungen: LOESUNGEN });
   $("#beispiel").innerHTML = `<option value="">Beispiel laden …</option>` + bsp.map((b, i) => `<option value="${i}">${b.name}</option>`).join("");
   if (gespeichert && Array.isArray(gespeichert.teile)) { L.teile = gespeichert.teile.filter((t) => beine(t).every((q) => L.loecher[q])); codeSetzen(gespeichert.code || bsp[0].code); }
   else beispielLaden(bsp[1], false);
   verlaufNeu();
+  $("#asmHilfe").hidden = L.B.id !== "uno"; $("#asmFeld").hidden = true;
   L.v2.aufbauen(L.B, L.sb, L.loecher);
   if (L.v3) L.v3.aufbauen(L.B, L.sb, L.loecher);
-  zeichnen(); rechnen();
+  $("#brettSpalten").textContent = L.spalten;
+  $("#brettPlus").disabled = L.spalten >= SPALTEN_MAX; $("#brettMinus").disabled = L.spalten <= SPALTEN_MIN;
+  zeichnen(); rechnen(); ctrl.ansichtBewegt();
   status(`${L.B.titel}: Werkzeug wählen und Bauteile stecken – oder ein Beispiel laden.`);
 }
 function beispielLaden(b, mitAufbau = true) {
   stoppen();
+  if (L.spalten < SPALTEN) brettNeu(SPALTEN);           // Beispiele brauchen 30 Spalten
   L.teile = b.teile.filter((t) => beine(t).every((q) => L.loecher[q])).map((t) => ({ ...t, id: "t" + Math.random().toString(36).slice(2, 8) }));
   codeSetzen(b.code); fehlerWeg();
   L.gedrueckt.clear(); L.kaputt.clear();
@@ -424,6 +493,7 @@ function werkzeugeAufbauen() {
 }
 function ansichtWaehlen(a) {
   L.ansicht = a;
+  setTimeout(() => ctrl.ansichtBewegt(), 0);
   document.querySelectorAll("#ansichtWahl button").forEach((b) => b.classList.toggle("an", b.dataset.ansicht === a));
   if (a === "3d" && !L.v3) {
     L.v3 = new Ansicht3D($("#ansicht3d"), ctrl);
@@ -546,12 +616,14 @@ function start() {
   window.addEventListener("hashchange", () => { const id = location.hash.slice(1); if (BOARDS.some((b) => b.id === id) && id !== L.B.id) boardLaden(id); });
   $("#start").addEventListener("click", starten);
   $("#stopp").addEventListener("click", stoppen);
-  $("#beispiel").addEventListener("change", (e) => { const b = beispiele(L.B)[+e.target.value]; if (b) beispielLaden(b); e.target.value = ""; });
+  $("#beispiel").addEventListener("change", (e) => { const b = beispiele(L.B, { loesungen: LOESUNGEN })[+e.target.value]; if (b) beispielLaden(b); e.target.value = ""; });
+  $("#brettPlus").addEventListener("click", () => brettGroesse(+1));
+  $("#brettMinus").addEventListener("click", () => brettGroesse(-1));
   $("#rueckgaengig").addEventListener("click", () => zurueck(-1));
   $("#wiederholen").addEventListener("click", () => zurueck(+1));
   $("#leeren").addEventListener("click", () => { stoppen(); L.teile = []; L.gedrueckt.clear(); L.kaputt.clear(); geaendert(); status("Steckbrett geleert."); });
   $("#exportieren").addEventListener("click", () => {
-    const daten = JSON.stringify({ format: "arduino-labor", version: 1, board: L.B.id, teile: L.teile, code: codeLesen() }, null, 1);
+    const daten = JSON.stringify({ format: "arduino-labor", version: 1, board: L.B.id, spalten: L.spalten, teile: L.teile, code: codeLesen() }, null, 1);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([daten], { type: "application/json" }));
     a.download = `labor-${L.B.id}.json`; a.click(); URL.revokeObjectURL(a.href);
@@ -563,6 +635,8 @@ function start() {
       const d = JSON.parse(await f.text());
       if (d.format !== "arduino-labor") throw new Error("Das ist keine Labor-Datei.");
       if (d.board && d.board !== L.B.id) boardLaden(d.board);
+      const sp = Math.max(SPALTEN_MIN, Math.min(SPALTEN_MAX, +d.spalten || SPALTEN));
+      if (sp !== L.spalten) brettNeu(sp);
       stoppen(); L.teile = (d.teile || []).filter((t) => beine(t).every((q) => L.loecher[q])); codeSetzen(d.code || ""); geaendert();
       status(`„${f.name}“ geladen.`);
     } catch (err) { status(`Datei konnte nicht geladen werden: ${err.message}`); }

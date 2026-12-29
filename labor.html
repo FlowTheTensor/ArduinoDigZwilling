@@ -264,6 +264,12 @@
   .rand[data-r="sw"] { left: -5px; bottom: -5px; width: 14px; height: 14px; cursor: nesw-resize; }
   #abdocken { float: right; margin-top: -4px; padding: .2rem .5rem; font-size: 11px; }
   #werkbank { position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  /* + / − an der rechten Kante des Steckbretts */
+  #brettGroesse { position: absolute; z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--line2); border-radius: 8px; background: rgba(11, 15, 20, .8); backdrop-filter: blur(4px); }
+  html.hellmodus #brettGroesse { background: rgba(255,255,255,.85); }
+  #brettGroesse button { width: 26px; height: 24px; padding: 0; font: 700 16px/1 var(--mono); border-radius: 5px; }
+  #brettGroesse button:disabled { opacity: .35; cursor: default; }
+  #brettGroesse span { font: 10px var(--mono); color: var(--muted); }
   /* 2D/3D-Umschalter oben rechts in der Ansicht */
   #ansichtWahl { position: absolute; top: 10px; right: 12px; z-index: 7; display: flex; padding: 3px; gap: 2px; border: 1px solid var(--line2); border-radius: 8px; background: rgba(11, 15, 20, .75); backdrop-filter: blur(4px); }
   html.hellmodus #ansichtWahl { background: rgba(255,255,255,.8); }
@@ -324,6 +330,20 @@
   #pinTabelle { width: 100%; border-collapse: collapse; font: 12px var(--mono); }
   #pinTabelle td { padding: .2rem .3rem; border-bottom: 1px solid var(--line); }
   #pinTabelle td:first-child { color: var(--text); font-weight: 700; }
+  /* AVR-Register (Inline-Assembler) */
+  #asmReg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; font: 12px var(--mono); }
+  #asmReg .r { border: 1px solid var(--line); border-radius: 4px; padding: 2px 5px; display: flex; justify-content: space-between; gap: 4px; transition: background .4s; }
+  #asmReg .r b { color: var(--muted); font-weight: 600; }
+  #asmReg .r.neu { background: rgba(255, 52, 72, .28); transition: none; }
+  #asmFlags { display: flex; gap: 3px; margin: 6px 0 4px; font: 700 12px var(--mono); flex-wrap: wrap; align-items: center; }
+  #asmFlags span { width: 22px; text-align: center; padding: 2px 0; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); }
+  #asmFlags span.an { background: var(--akzent); border-color: var(--akzent); color: #fff; }
+  #asmFlags em { font-style: normal; font-weight: 400; color: var(--muted); margin-right: 4px; }
+  #asmInfo { font: 12px var(--mono); color: var(--muted); line-height: 1.5; }
+  #asmHilfe table { width: 100%; border-collapse: collapse; font: 12px var(--mono); margin: .3rem 0 .6rem; }
+  #asmHilfe td { padding: .15rem .3rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  #asmHilfe td:first-child { color: var(--text); font-weight: 700; white-space: nowrap; }
+  #asmHilfe summary { cursor: pointer; font-weight: 700; margin: .2rem 0; }
   #pinTabelle .h { color: var(--green); } #pinTabelle .l { color: var(--muted); } #pinTabelle .f { color: var(--amber); }
   .hilfe { font-size: 13px; margin: 0; padding-left: 1.1rem; } .hilfe li { margin: .15rem 0; }
   @media (max-width: 900px) {
@@ -388,6 +408,11 @@
       </div>
     </div>
     <div id="buehne">
+      <div id="brettGroesse" hidden>
+        <button id="brettPlus" title="Steckbrett länger machen (5 Spalten mehr)">+</button>
+        <span id="brettSpalten" title="Spalten des Steckbretts">30</span>
+        <button id="brettMinus" title="Steckbrett kürzer machen (5 Spalten weniger)">−</button>
+      </div>
       <div id="ansichtWahl" aria-label="Ansicht">
         <button data-ansicht="2d" title="Draufsicht">2D</button>
         <button data-ansicht="3d" class="an" title="3D-Ansicht">3D</button>
@@ -428,6 +453,38 @@
       <h2>Pins</h2>
       <table id="pinTabelle"></table>
       <div class="klein" id="pinLeer">Noch kein Pin benutzt – Sketch starten.</div>
+    </section>
+    <section class="feld" id="asmFeld" hidden>
+      <h2>AVR-Register</h2>
+      <div id="asmFlags"></div>
+      <div id="asmReg"></div>
+      <div id="asmInfo"></div>
+    </section>
+    <section class="feld" id="asmHilfe">
+      <details>
+        <summary>Assembler auf dem UNO</summary>
+        <div class="klein">Jeder Befehl steht in <code>asm volatile("…");</code> – in setup(), loop() oder außerhalb aller Funktionen (für Unterprogramme). Labels wie <code>IF:</code> gelten im ganzen Programm.</div>
+        <table>
+          <tr><td>Port D</td><td>D0–D7 · DDRD 0x0A · PORTD 0x0B · PIND 0x09</td></tr>
+          <tr><td>Port B</td><td>D8–D13 · DDRB 0x04 · PORTB 0x05 · PINB 0x03</td></tr>
+          <tr><td>Port C</td><td>A0–A5 · DDRC 0x07 · PORTC 0x08 · PINC 0x06</td></tr>
+        </table>
+        <table>
+          <tr><td>sbi A, b</td><td>Bit b in I/O-Register A setzen (2 Takte)</td></tr>
+          <tr><td>cbi A, b</td><td>Bit b löschen (2 Takte)</td></tr>
+          <tr><td>in r, A</td><td>I/O-Register lesen, z. B. PIND (1 Takt)</td></tr>
+          <tr><td>out A, r</td><td>I/O-Register schreiben (1 Takt)</td></tr>
+          <tr><td>ldi r, K</td><td>Zahl laden – nur r16–r31 (1 Takt)</td></tr>
+          <tr><td>andi r, K</td><td>UND mit Zahl, z. B. ein Bit herausfiltern (1 Takt)</td></tr>
+          <tr><td>cpi r, K</td><td>vergleichen: setzt Z, wenn gleich (1 Takt)</td></tr>
+          <tr><td>dec / inc r</td><td>um 1 kleiner / größer, setzt Z bei 0 (1 Takt)</td></tr>
+          <tr><td>breq / brne L</td><td>springen, wenn Z = 1 / Z = 0 (1 Takt, gesprungen 2)</td></tr>
+          <tr><td>rjmp L</td><td>immer springen (2 Takte)</td></tr>
+          <tr><td>rcall L · ret</td><td>Unterprogramm aufrufen (3 Takte) · zurück (4 Takte)</td></tr>
+          <tr><td>nop</td><td>nichts tun (1 Takt)</td></tr>
+        </table>
+        <div class="klein">Der UNO läuft mit 16 MHz: 16 000 000 Takte sind eine Sekunde. Der Simulator zählt die Takte und wartet entsprechend. Externe Interrupts gehen auch über die Register: <code>EICRA</code>, <code>EIMSK</code>, <code>sei()</code> und <code>ISR(INT0_vect) { … }</code>.</div>
+      </details>
     </section>
     <section class="feld">
       <h2>So geht's</h2>

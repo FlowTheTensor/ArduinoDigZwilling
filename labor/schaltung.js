@@ -4,7 +4,8 @@
 // =============================================================================
 
 export const RASTER = 2.54;
-export const SPALTEN = 30;
+export const SPALTEN = 30;                 // Standard: halbes Steckbrett
+export const SPALTEN_MIN = 10, SPALTEN_MAX = 100, SPALTEN_SCHRITT = 5;
 export const REIHEN = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"];
 const REIHE_Y = { a: 0, b: 2.54, c: 5.08, d: 7.62, e: 10.16, f: 17.78, g: 20.32, h: 22.86, i: 25.4, j: 27.94 };
 const SCHIENE_Y = { "u+": -8.89, "u-": -6.35, "o-": 34.29, "o+": 36.83 };
@@ -20,18 +21,19 @@ export const KABEL_FARBEN = { rot: "#e0322f", schwarz: "#22252a", blau: "#2e6fd8
 export const WIDERSTAENDE = [220, 330, 1000, 4700, 10000];
 
 // Lage des Steckbretts unter dem Board
-export function steckbrett(B) {
-  const x1 = B.w / 2 - (SPALTEN - 1) * RASTER / 2;        // x von Spalte 1
+export function steckbrett(B, spalten = SPALTEN) {
+  const x1 = B.w / 2 - (SPALTEN - 1) * RASTER / 2;        // x von Spalte 1 (bleibt fest, das Brett wächst nach rechts)
   const oben = -12;                                         // Oberkante des Bretts
   const y0 = oben - 39.6;                                   // y von Reihe a
-  const rahmen = { x1: x1 - 5.2, x2: x1 + (SPALTEN - 1) * RASTER + 5.2, y1: y0 - 11.6, y2: oben };
+  const rahmen = { x1: x1 - 5.2, x2: x1 + (spalten - 1) * RASTER + 5.2, y1: y0 - 11.6, y2: oben };
+  const basisRahmen = { ...rahmen, x2: x1 + (SPALTEN - 1) * RASTER + 5.2 };
   const loecher = [];
-  for (let c = 1; c <= SPALTEN; c++) {
+  for (let c = 1; c <= spalten; c++) {
     const x = x1 + (c - 1) * RASTER;
     REIHEN.forEach((r) => loecher.push({ id: `b:${c}:${r}`, x, y: y0 + REIHE_Y[r], netz: `T${c}${r <= "e" ? "u" : "o"}`, art: "brett", spalte: c, reihe: r }));
     Object.entries(SCHIENE_Y).forEach(([s, dy]) => loecher.push({ id: `r:${s}:${c}`, x, y: y0 + dy, netz: `S${s}`, art: "schiene", schiene: s, spalte: c }));
   }
-  return { x1, y0, rahmen, loecher, schieneY: Object.fromEntries(Object.entries(SCHIENE_Y).map(([k, v]) => [k, y0 + v])), reiheY: Object.fromEntries(Object.entries(REIHE_Y).map(([k, v]) => [k, y0 + v])) };
+  return { x1, y0, rahmen, basisRahmen, spalten, loecher, schieneY: Object.fromEntries(Object.entries(SCHIENE_Y).map(([k, v]) => [k, y0 + v])), reiheY: Object.fromEntries(Object.entries(REIHE_Y).map(([k, v]) => [k, y0 + v])) };
 }
 
 // Netz eines Board-Pins: gleiche Anschlüsse teilen ein Netz

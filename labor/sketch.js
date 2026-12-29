@@ -4,6 +4,8 @@
 // Schleifen geben dem Browser regelmäßig Zeit, Zeilennummern bleiben erhalten.
 // =============================================================================
 
+import { assembliere, operandWert, AsmFehler, AVR, BITS as AVR_BITS, MEM as AVR_MEM, IO as AVR_IO } from "./avr.js";
+
 const TYPEN = "int|long|float|double|bool|boolean|byte|char|word|short|String|uint8_t|uint16_t|uint32_t|uint64_t|int8_t|int16_t|int32_t|int64_t|size_t|unsigned|void";
 const MOD = "(?:(?:const|static|volatile|unsigned|signed|long|short)\\s+)*";
 const TYP_RE = new RegExp(`\\b${MOD}(?:${TYPEN})\\b(?:\\s*[*&])?`, "y");
@@ -63,7 +65,13 @@ const zeileVon = (s, i) => s.slice(0, i).split("\n").length;
 export function uebersetze(quelle, optionen = {}) {
   const { code: m0, texte, zeichen } = maskieren(quelle.replace(/\r\n?/g, "\n"));
   let s = m0;
+  // Inline-Assembler herausziehen, bevor der C-Teil weiterverarbeitet wird
+  const asmTeil = asmHeraus(s, texte);
+  s = asmTeil.s;
   pruefeSyntax(s);
+  // ISR(INT0_vect) { … } wird zu einer normalen Funktion
+  const isr = [];
+  s = s.replace(/\bISR\s*\(\s*(\w+)\s*(?:,[^)]*)?\)(\s*)\{/g, (z, v, ws) => { isr.push(v); return `void __ISR_${v}()${ws}{`; });
   // Präprozessor
   s = s.replace(/^[ \t]*#\s*include\b.*$/gm, (z) => " ".repeat(z.length));
   s = s.replace(/^[ \t]*#\s*define\s+(\w+)\s*(.*)$/gm, (z, n, w) => `const ${n} = ${w.trim() || 1};`);
@@ -166,7 +174,84 @@ export function uebersetze(quelle, optionen = {}) {
   s = s.replace(/\u0002(\d+)\u0002/g, (z, k) => String(zeichen[+k]));
   if (!funktionen.has("setup")) throw new Uebersetzungsfehler("Es fehlt die Funktion void setup() { … }", 1);
   if (!funktionen.has("loop")) throw new Uebersetzungsfehler("Es fehlt die Funktion void loop() { … }", 1);
-  return { js: s, funktionen, typVon };
+  return { js: s, funktionen, typVon, asm: asmTeil.asm, isr };
+}
+
+// --- Inline-Assembler: asm volatile("…" : : "I" (…)); -----------------------
+function asmHeraus(s, texte) {
+  const text = (k) => JSON.parse('"' + texte[k].replace(/"/g, '\\"') + '"');
+  const funde = [];
+  const re = /\b(?:asm|__asm__|__asm)\s*(?:volatile|__volatile__)?\s*\(/g;
+  let mm;
+  while ((mm = re.exec(s))) {
+    const p = mm.index + mm[0].length - 1, e = klammerEnde(s, p), zeile = zeileVon(s, mm.index);
+    if (e < 0) throw new Uebersetzungsfehler("asm(: Die schließende Klammer fehlt.", zeile);
+    // in Abschnitte teilen: Text : Ausgaben : Eingaben : Clobber
+    const innen = s.slice(p + 1, e), teile = [];
+    let t = 0, st = 0;
+    for (let k = 0; k <= innen.length; k++) {
+      const c = innen[k];
+      if (c === "(") t++; else if (c === ")") t--;
+      else if ((c === ":" && t === 0) || k === innen.length) { teile.push(innen.slice(st, k)); st = k + 1; }
+    }
+    const strings = [...teile[0].matchAll(/\u0001(\d+)\u0001/g)];
+    if (!strings.length || teile[0].replace(/\u0001\d+\u0001/g, "").trim())
+      throw new Uebersetzungsfehler("asm(…) erwartet den Assembler-Befehl in Anführungszeichen, z. B. asm volatile(\"sbi 0x0A, 5\");", zeile);
+    let code = strings.map((x) => text(+x[1])).join("");
+    if (teile[1] && teile[1].trim()) throw new Uebersetzungsfehler("Ausgabe-Operanden (nach dem ersten Doppelpunkt) unterstützt der Simulator nicht. Bitte Adressen und Zahlen direkt hinschreiben.", zeile);
+    const ops = [], namen = {};
+    if (teile[2] && teile[2].trim()) {
+      for (const op of teile[2].split(/,(?![^(]*\))/)) {
+        const m = /^\s*(?:\[(\w+)\])?\s*\u0001(\d+)\u0001\s*\(([\s\S]*)\)\s*$/.exec(op);
+        if (!m) throw new Uebersetzungsfehler(`Operand „${op.trim()}“ verstehe ich nicht. Form: "I" (_SFR_IO_ADDR(PORTD))`, zeile);
+        const art = text(+m[2]);
+        if (!/^[IMnis]+$/.test(art)) throw new Uebersetzungsfehler(`Operand "${art}": Der Simulator kann nur Konstanten einsetzen ("I", "M", "n"), keine C-Variablen in Registern.`, zeile);
+        let v;
+        try { v = operandWert(m[3], zeile); } catch (err) { throw new Uebersetzungsfehler(err.message, zeile); }
+        ops.push(v); if (m[1]) namen[m[1]] = v;
+      }
+    }
+    if (teile.length > 1) code = code.replace(/%(\[(\w+)\]|\d|%)/g, (z, a, n) => {
+      if (a === "%") return "%";
+      const v = n ? namen[n] : ops[+a];
+      if (v == null) throw new Uebersetzungsfehler(`Im Assembler-Text steht ${z}, aber dieser Operand fehlt.`, zeile);
+      return String(v);
+    });
+    let ende = e + 1;
+    const semi = /^\s*;/.exec(s.slice(ende));
+    if (semi) ende += semi[0].length;
+    funde.push({ start: mm.index, ende, code, zeile });
+    re.lastIndex = ende;
+  }
+  if (!funde.length) return { s, asm: null };
+  // Klammertiefe und umgebende Funktion jeder Fundstelle
+  let tiefe = 0, fn = null, f = 0;
+  for (let i = 0; i < s.length && f < funde.length; i++) {
+    if (i === funde[f].start) { funde[f].oben = tiefe === 0; funde[f].fn = tiefe > 0 ? fn : null; f++; }
+    if (s[i] === "{") { if (tiefe === 0) { const k = /(\w+)\s*\([^()]*\)\s*$/.exec(s.slice(Math.max(0, i - 200), i)); fn = k ? k[1] : null; } tiefe++; }
+    else if (s[i] === "}") tiefe--;
+  }
+  // Blöcke: direkt aufeinanderfolgende asm-Zeilen in einer Funktion gehören zusammen
+  const bloecke = [], global = { zeilen: [], global: true, fn: null };
+  let aktuell = null, letzteEnde = -1;
+  for (const x of funde) {
+    if (x.oben) { global.zeilen.push({ text: x.code, zeile: x.zeile }); x.block = -1; aktuell = null; continue; }
+    if (aktuell && aktuell.fn === x.fn && !s.slice(letzteEnde, x.start).trim()) aktuell.zeilen.push({ text: x.code, zeile: x.zeile });
+    else { aktuell = { zeilen: [{ text: x.code, zeile: x.zeile }], fn: x.fn, von: x.start }; bloecke.push(aktuell); }
+    aktuell.bis = x.ende; x.block = bloecke.length - 1; letzteEnde = x.ende;
+  }
+  if (global.zeilen.length) bloecke.push(global);
+  let code;
+  try { code = assembliere(bloecke); } catch (err) { throw new Uebersetzungsfehler("Assembler: " + err.message, err.zeile); }
+  // Quelltext ersetzen (von hinten, damit die Positionen stimmen); Zeilenumbrüche bleiben
+  const ersetzungen = [];
+  bloecke.forEach((b, k) => { if (!b.global) ersetzungen.push({ von: b.von, bis: b.bis, neu: `await __asm(${k});` }); });
+  funde.filter((x) => x.oben).forEach((x) => ersetzungen.push({ von: x.start, bis: x.ende, neu: "" }));
+  ersetzungen.sort((a, b) => b.von - a.von).forEach(({ von, bis, neu }) => {
+    const alt = s.slice(von, bis), nl = (alt.match(/\n/g) || []).length;
+    s = s.slice(0, von) + neu + "\n".repeat(nl) + s.slice(bis);
+  });
+  return { s, asm: { code, bloecke: bloecke.map((b) => ({ fn: b.fn, global: !!b.global })) } };
 }
 
 function schleifenTakt(s) {
@@ -216,6 +301,7 @@ function pruefeSyntax(s) {
     if (/[;{}:,]$/.test(z) || /^(else|do)$/.test(z)) return;
     if (/^(if|for|while|switch|else\s+if)\b.*\)$/.test(z) || /^else$/.test(z)) return;
     if (new RegExp(`^${MOD}(?:${TYPEN})\\s*[*&]?\\s+\\w+\\s*\\(.*\\)$`).test(z)) return;   // Funktionskopf
+    if (/^ISR\s*\(.*\)$/.test(z)) return;
     const n = naechste(i);
     if (/^[{.?:+\-*/%&|^)<>=]/.test(n) || /[+\-*/%&|^=<>(,]$/.test(z) || /^(case|default)\b/.test(z)) return;
     throw new Uebersetzungsfehler(`Fehlt hier ein Semikolon „;“ am Zeilenende?`, i + 1);
@@ -252,20 +338,49 @@ export class Laufzeit {
     const setze = (n, z) => { zust[n] = { ...(zust[n] || { modus: "INPUT", wert: 0, pwm: null }), ...z }; hw.setzePin(netzVon(n), zust[n], n); pruefeInterrupts(); };
     let start = performance.now(), zaehler = 0, letzte = performance.now();
     const isr = {};                                          // Pin → { fn, modus, alt }
+    // Assembler-Maschine: auf dem UNO immer da (SREG, EIMSK, EICRA …), auch ohne asm im Sketch
+    if (ue.asm && B.id !== "uno") throw new Uebersetzungsfehler(`Inline-Assembler kann der Simulator nur für den Arduino UNO (ATmega328P). Bitte oben den UNO auswählen.`, ue.asm.code.prog[0]?.z ?? 1);
+    const avr = B.id === "uno" ? new AVR(ue.asm ? ue.asm.code : { prog: [], start: [], adrIndex: new Map() }, {
+      lies: (n) => api[n], schreib: (n, v) => { api[n] = v; },
+      istLaufend: () => self.laeuft, stopp: () => new Stopp(),
+      schlafe: (ms) => schlafe(ms),
+      warteAufIsr: async () => { pruefeInterrupts(); while (self._imIsr && self.laeuft) await schlafe(1); },
+    }) : null;
+    this.avr = avr; this.hatAsm = !!ue.asm;
+    const iAn = () => !avr || (avr.SREG & 0x80);
+    const isrNamen = new Set(ue.isr.map((v) => "__ISR_" + v));
+    const vektoren = {};                                     // INT0_vect → Funktion (nach dem Start)
+    const intAlt = {};
+    const starteIsr = (f, alsVektor) => {
+      self._imIsr = true;
+      if (alsVektor && avr) avr.SREG &= ~0x80;               // im Interrupt sind weitere Interrupts gesperrt
+      Promise.resolve().then(() => f()).catch(fehler).finally(() => { self._imIsr = false; if (alsVektor && avr) avr.SREG |= 0x80; });
+    };
     const pruefeInterrupts = () => {
+      // Register-Ebene: EIMSK/EICRA wie im Datenblatt (INT0 = D2, INT1 = D3)
+      if (avr) [0, 1].forEach((k) => {
+        const n = 2 + k, neu = hw.liesPin(netzVon(n)), alt = intAlt[k] ?? (neu ?? 1), v = neu == null ? alt : neu;
+        intAlt[k] = v;
+        const art = (avr.mem[AVR_MEM.EICRA] >> (2 * k)) & 3;
+        const flanke = (art === 1 && v !== alt) || (art === 2 && alt === 1 && v === 0) || (art === 3 && alt === 0 && v === 1);
+        if (flanke) avr.mem[0x3C] |= 1 << k;                // INTFk merkt sich das Ereignis
+        const f = vektoren[`INT${k}_vect`];
+        const bereit = (avr.mem[0x3D] >> k) & 1 && iAn() && f && self.laeuft && !self._imIsr;
+        if (bereit && (art === 0 ? v === 0 : (avr.mem[0x3C] >> k) & 1)) { avr.mem[0x3C] &= ~(1 << k); starteIsr(f, true); }
+      });
       Object.entries(isr).forEach(([n, x]) => {
         const neu = hw.liesPin(netzVon(+n)); const v = neu == null ? x.alt : neu;
         const m = x.modus;
         const feuern = (m === "CHANGE" && v !== x.alt) || (m === "RISING" && x.alt === 0 && v === 1) || (m === "FALLING" && x.alt === 1 && v === 0) || (m === 0 && v === 0);
         x.alt = v;
-        if (feuern && self.laeuft && !self._imIsr) { self._imIsr = true; Promise.resolve().then(() => x.fn()).catch(fehler).finally(() => { self._imIsr = false; }); }
+        if (feuern && self.laeuft && !self._imIsr && iAn()) starteIsr(x.fn, false);
       });
     };
     this.pruefeInterrupts = pruefeInterrupts;
     const schlafe = (ms) => new Promise((r) => { const t = setTimeout(r, ms); this._wecker = () => { clearTimeout(t); r(); }; });
     const __tick = async () => {
       if (!self.laeuft) throw new Stopp();
-      if (++zaehler % 200 === 0 || performance.now() - letzte > 15) { letzte = performance.now(); await schlafe(0); if (!self.laeuft) throw new Stopp(); }
+      if (++zaehler % 200 === 0 || performance.now() - letzte > 15) { letzte = performance.now(); pruefeInterrupts(); await schlafe(0); if (!self.laeuft) throw new Stopp(); }
     };
     const TYPGRENZE = {
       byte: [8, false], uint8_t: [8, false], char: [8, true], int8_t: [8, true], bool: [1, false], boolean: [1, false],
@@ -315,6 +430,12 @@ export class Laufzeit {
       CHANGE: "CHANGE", RISING: "RISING", FALLING: "FALLING", LED_BUILTIN, DEC: 10, HEX: 16, BIN: 2, OCT: 8,
       PI: Math.PI, HALF_PI: Math.PI / 2, TWO_PI: Math.PI * 2, true: true, false: false, NULL: 0,
       Serial, __t, __arr, __tick,
+      __asm: async (k) => {
+        if (!avr) throw new Error("Inline-Assembler gibt es nur auf dem UNO.");
+        const b = ue.asm.bloecke[k];
+        await avr.lauf(k, isrNamen.has("__ISR_" + (b.fn || "").replace(/^__ISR_/, "")) || isrNamen.has(b.fn) || attachNamen.has(b.fn));
+      },
+      sei() { if (avr) avr.SREG |= 0x80; pruefeInterrupts(); }, cli() { if (avr) avr.SREG &= ~0x80; },
       pinMode(n, m) {
         pruefePin(n, "pinMode");
         if (m === "INPUT_PULLDOWN" && B.mcu.arch === "avr") throw new Error("INPUT_PULLDOWN gibt es beim AVR nicht – nur INPUT und INPUT_PULLUP.");
@@ -377,19 +498,29 @@ export class Laufzeit {
       },
       attachInterrupt(num, fn, modus) {
         const n = intPin(num);
+        if (fn && fn.name) attachNamen.add(fn.name);
         isr[n] = { fn, modus, alt: hw.liesPin(netzVon(n)) ?? 1 };
       },
       detachInterrupt(num) { delete isr[intPin(num)]; },
-      noInterrupts() {}, interrupts() {}, tone() {}, noTone() {}, yield: async () => { await __tick(); },
+      noInterrupts() { api.cli(); }, interrupts() { api.sei(); }, tone() {}, noTone() {}, yield: async () => { await __tick(); },
       String: (v, b) => fmt(v ?? "", b),
     };
+    const attachNamen = new Set();
     for (let k = 0; k < 16; k++) { const n = (B.id === "mega" ? 54 : 14) + k; if (pins[n]) api["A" + k] = n; }
+    // Register für externe Interrupts und Statusregister (UNO)
+    if (avr) {
+      Object.entries(AVR_BITS).forEach(([n, v]) => { if (!(n in api)) api[n] = v; });
+      const speicher = (adr) => ({ get: () => avr.mem[adr], set: (v) => { if (adr === 0x3C) avr.mem[adr] &= ~v; else avr.mem[adr] = v & 255; pruefeInterrupts(); } });
+      Object.defineProperty(api, "EICRA", speicher(AVR_MEM.EICRA));
+      Object.defineProperty(api, "EIMSK", speicher(AVR_IO.EIMSK + 0x20));
+      Object.defineProperty(api, "EIFR", speicher(AVR_IO.EIFR + 0x20));
+      Object.defineProperty(api, "SREG", speicher(AVR_IO.SREG + 0x20));
+    }
     // AVR-Register
     if (B.mcu.arch === "avr") {
       Object.entries(B.ports).forEach(([port, namen]) => {
         const nr = namen.map((nm) => { const p = B.pins.find((q) => q.id === nm && !q.kopie && !q.icsp); return p ? p.arduino : null; });
-        const reg = (art) => ({
-          get() {
+        const reg = (art) => { const get = () => {
             let v = 0;
             nr.forEach((n, b) => {
               if (n == null) return; const z = zust[n] || { modus: "INPUT", wert: 0 };
@@ -398,17 +529,18 @@ export class Laufzeit {
               if (art === "PIN") { const x = api.digitalRead(n); if (x) v |= 1 << b; }
             });
             return v;
-          },
-          set(v) {
+          };
+          return { get, set(v) {
             v &= 255;
+            const vorher = art === "PIN" ? 0 : get();
             nr.forEach((n, b) => {
               if (n == null) return; const z = zust[n] || { modus: "INPUT", wert: 0 }; const bitv = (v >> b) & 1;
+              if (art !== "PIN" && ((vorher >> b) & 1) === bitv) return;     // unverändert: nichts tun
               if (art === "DDR") { const port1 = z.modus === "OUTPUT" ? z.wert : z.modus === "INPUT_PULLUP" ? 1 : 0; setze(n, bitv ? { modus: "OUTPUT", wert: port1, pwm: null } : { modus: port1 ? "INPUT_PULLUP" : "INPUT" }); }
               if (art === "PORT") setze(n, z.modus === "OUTPUT" ? { wert: bitv, pwm: null } : { modus: bitv ? "INPUT_PULLUP" : "INPUT", wert: bitv });
               if (art === "PIN" && bitv) { const p1 = z.modus === "OUTPUT" ? z.wert : z.modus === "INPUT_PULLUP" ? 1 : 0; setze(n, z.modus === "OUTPUT" ? { wert: 1 - p1, pwm: null } : { modus: p1 ? "INPUT" : "INPUT_PULLUP" }); }
             });
-          },
-        });
+          } }; };
         Object.defineProperty(api, "DDR" + port, reg("DDR"));
         Object.defineProperty(api, "PORT" + port, reg("PORT"));
         Object.defineProperty(api, "PIN" + port, reg("PIN"));
@@ -418,6 +550,7 @@ export class Laufzeit {
     const fehler = (e) => {
       if (e instanceof Stopp) return;
       self.laeuft = false;
+      if (e instanceof AsmFehler) { hw.fehler("Assembler: " + e.message, e.zeile); return; }
       let zeile = null;
       const m = /<anonymous>:(\d+):\d+/.exec(e.stack || "");
       if (m) zeile = +m[1] - 3;
@@ -429,13 +562,16 @@ export class Laufzeit {
     };
     let fn;
     try {
-      fn = new Function("__s", `with (__s) { return (async () => {\n${ue.js}\n;return { setup, loop }; })(); }`);
+      const vek = ue.isr.map((v) => `${v}: __ISR_${v}`).join(", ");
+      fn = new Function("__s", `with (__s) { return (async () => {\n${ue.js}\n;return { setup, loop, __vek: { ${vek} } }; })(); }`);
     } catch (e) {
       throw new Uebersetzungsfehler(`Syntaxfehler: ${e.message}`, syntaxZeile(ue.js));
     }
     this.laeuft = true; start = performance.now();
     try {
-      const { setup, loop } = await fn(api);
+      const { setup, loop, __vek } = await fn(api);
+      Object.assign(vektoren, __vek);
+      if (avr) avr.basis = { takt: avr.takte, zeit: performance.now() };
       await setup();
       while (this.laeuft) { await loop(); await __tick(); await schlafe(0); }
     } catch (e) { fehler(e); }

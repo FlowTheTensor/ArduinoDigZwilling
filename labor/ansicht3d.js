@@ -29,26 +29,37 @@ export class Ansicht3D {
     r.domElement.addEventListener("pointercancel", (e) => this.hoch(e));
     r.domElement.addEventListener("pointerleave", () => this.ctrl.hover(null));
     document.addEventListener("farbschemawechsel", () => this.gitterFaerben());
-    const schleife = () => { requestAnimationFrame(schleife); if (!this.aktiv) return; this.steuerung.update(); this.renderer.render(this.szene, this.kamera); };
+    // Nur zeichnen, wenn sich etwas geändert hat – so bleibt Rechenzeit für den Sketch (wichtig bei langsamen Rechnern)
+    this.schmutzig = true;
+    let zuletzt = 0;
+    this.steuerung.addEventListener("change", () => { this.schmutzig = true; });
+    const schleife = (t) => {
+      requestAnimationFrame(schleife);
+      if (!this.aktiv) return;
+      const bewegt = this.steuerung.update();
+      if (bewegt || this.schmutzig || t - zuletzt > 1000) { this.renderer.render(this.szene, this.kamera); this.schmutzig = false; zuletzt = t || 0; this.ctrl.ansichtBewegt?.(); }
+    };
     schleife();
   }
   groesse() {
+    this.schmutzig = true;
     const w = this.el.clientWidth, h = this.el.clientHeight; if (!w || !h) return;
     this.renderer.setSize(w, h, false); this.kamera.aspect = w / h; this.kamera.updateProjectionMatrix();
   }
-  zeigen(an) { this.aktiv = an; this.el.hidden = !an; if (an) this.groesse(); }
+  zeigen(an) {  this.schmutzig = true;this.aktiv = an; this.el.hidden = !an; if (an) this.groesse(); }
   gitterFaerben() {
     if (this.gitter) this.szene.remove(this.gitter);
     this.gitter = istDunkel() ? new THREE.GridHelper(40, 80, 0x6b1520, 0x1f2b38) : new THREE.GridHelper(40, 80, 0xf3cdd4, 0xd3dde6);
     this.gitter.position.y = -0.95; this.szene.add(this.gitter);
   }
 
-  aufbauen(B, sb, loecher) {
+  aufbauen(B, sb, loecher, behalteAnsicht = false) {
+    this.schmutzig = true;
     this.B = B; this.sb = sb; this.loecher = loecher;
     if (this.gruppe) { this.szene.remove(this.gruppe); this.gruppe.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
     this.gruppe = new THREE.Group(); this.szene.add(this.gruppe);
-    const rb = sb.rahmen;
-    this.mitte = { x: (Math.min(0, rb.x1) + Math.max(B.w, rb.x2)) / 2, y: (rb.y1 + B.h) / 2 };
+    const rb = sb.rahmen, basis = sb.basisRahmen || rb;
+    this.mitte = { x: (Math.min(0, basis.x1) + Math.max(B.w, basis.x2)) / 2, y: (basis.y1 + B.h) / 2 };   // fest: das Brett wächst nach rechts
     const M = this.mitte;
     this.welt = (x, y, h = 0) => new THREE.Vector3((x - M.x) * S, h * S, -(y - M.y) * S);
     this.modell = baueBoard(B, this.gruppe, { x: 0, y: 0 }, M);
@@ -69,8 +80,8 @@ export class Ansicht3D {
       [rb.x1 + 1.8, rb.x2 - 1.8].forEach((x) => g.fillText(plus ? "+" : "−", X(x), Y(y)));
     });
     g.fillStyle = "#8a8578"; g.font = `${1.5 * PPM}px JetBrains Mono, monospace`;
-    for (let k = 1; k <= 30; k++) if (k === 1 || k % 5 === 0) { const x = sb.x1 + (k - 1) * 2.54; g.fillText(k, X(x), Y(ry.a - 2.6)); g.fillText(k, X(x), Y(ry.j + 2.0)); }
-    Object.entries(ry).forEach(([r, y]) => { g.fillText(r, X(sb.x1 - 2.8), Y(y)); g.fillText(r, X(sb.x1 + 29 * 2.54 + 2.8), Y(y)); });
+    for (let k = 1; k <= sb.spalten; k++) if (k === 1 || k % 5 === 0) { const x = sb.x1 + (k - 1) * 2.54; g.fillText(k, X(x), Y(ry.a - 2.6)); g.fillText(k, X(x), Y(ry.j + 2.0)); }
+    Object.entries(ry).forEach(([r, y]) => { g.fillText(r, X(sb.x1 - 2.8), Y(y)); g.fillText(r, X(sb.x1 + (sb.spalten - 1) * 2.54 + 2.8), Y(y)); });
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     const weiss = new THREE.MeshStandardMaterial({ color: 0xe6e3db, roughness: 0.8 });
     const brett = new THREE.Mesh(new THREE.BoxGeometry((rb.x2 - rb.x1) * S, 0.85, (rb.y2 - rb.y1) * S),
@@ -89,10 +100,20 @@ export class Ansicht3D {
     this.vorschau = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineDashedMaterial({ color: 0xff3448, dashSize: 0.12, gapSize: 0.08 }));
     this.vorschau.visible = false; this.gruppe.add(this.vorschau);
     // Kamera
+    if (behalteAnsicht) return;
     const breite = (Math.max(B.w, rb.x2) - Math.min(0, rb.x1)) * S, tiefe = (B.h - rb.y1) * S;
     const f = Math.max(breite, tiefe * 1.15) * Math.max(1, 1.4 / Math.max(0.3, this.kamera.aspect || 1.5));
     this.kamera.position.set(0.05 * f, 1.05 * f, 0.95 * f); this.steuerung.target.set(0, 0, 0.05 * f); this.steuerung.update();
     this.steuerung.maxDistance = f * 4; this.steuerung.minDistance = 1;
+  }
+
+  // Bildschirmposition der rechten Brettkante (für die Knöpfe + / −)
+  brettKante() {
+    if (!this.aktiv || !this.sb) return null;
+    const rb = this.sb.rahmen, q = this.welt(rb.x2, (rb.y1 + rb.y2) / 2, 0).project(this.kamera);
+    if (q.z > 1) return null;
+    const r = this.renderer.domElement.getBoundingClientRect();
+    return { x: r.left + (q.x + 1) / 2 * r.width, y: r.top + (1 - q.y) / 2 * r.height };
   }
 
   // Lage eines Lochs (Oberkante) in der Szene
@@ -103,6 +124,7 @@ export class Ansicht3D {
   }
 
   teileZeichnen(teile, auswahl) {
+    this.schmutzig = true;
     const g = this.teilGruppe; if (!g) return;
     g.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     g.clear(); this.teilObj = {}; this.teilPick = [];
@@ -190,6 +212,7 @@ export class Ansicht3D {
   }
 
   aktualisiere(z) {
+    this.schmutzig = true;
     if (!this.teilObj) return;
     Object.entries(this.teilObj).forEach(([id, o]) => {
       if (o.mat) {
@@ -203,6 +226,7 @@ export class Ansicht3D {
   }
 
   hoverZeigen(ids) {
+    this.schmutzig = true;
     if (!this.lochMesh) return;
     const an = new Set(ids);
     const c1 = new THREE.Color(0x3d3c38), c2 = new THREE.Color(0x3dff9a);
