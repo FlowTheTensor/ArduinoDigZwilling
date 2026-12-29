@@ -236,7 +236,8 @@ export function baueBoard(B, gruppe, ursprung = { x: 0, y: 0 }, mitte = { x: B.w
     if (!ledLicht[rolle]) {
       const li = new THREE.PointLight(farbe || 0xffc531, 0, 1.0); li.position.copy(welt(l.x, l.y, l.u ? -PCB - 2 : 2)); gruppe.add(li); ledLicht[rolle] = li;
     }
-    ledLicht[rolle].intensity = an ? 0.6 : 0;
+    if (farbe) ledLicht[rolle].color.set(farbe);
+    ledLicht[rolle].intensity = an ? (B.leds.Lfarbe ? 0.05 : 0.6) : 0;   // UNO Q: vier LEDs dicht nebeneinander, nur eine leuchtet
   }
 
   // ---------------------------------------------------------------------------
