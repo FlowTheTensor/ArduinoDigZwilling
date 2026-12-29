@@ -283,7 +283,7 @@ function pinTabelle() {
     else { const u = L.ergebnis?.spannung(netz); pegel = u == null ? `<span class="f">offen (schwebt)</span>` : u > vcc() * 0.6 ? `<span class="h">liest HIGH</span>` : u < vcc() * 0.3 ? `<span class="l">liest LOW</span>` : `<span class="f">unklar (${u.toFixed(1)} V)</span>`; }
     zeilen.push(`<tr><td>${p.id}</td><td>${z.modus}</td><td>${pegel}</td></tr>`);
   });
-  if (L.pinZustand.LED_INTERN) zeilen.push(`<tr><td>LED_BUILTIN</td><td>OUTPUT</td><td>${L.ledIntern ? '<span class="h">HIGH</span>' : '<span class="l">LOW</span>'}</td></tr>`);
+  if (L.pinZustand.LED_INTERN) zeilen.push(`<tr><td>LED_BUILTIN</td><td>OUTPUT</td><td>${L.pinZustand.LED_INTERN.wert ? '<span class="h">HIGH</span>' : '<span class="l">LOW</span>'}</td></tr>`);
   $("#pinTabelle").innerHTML = zeilen.join("");
   $("#pinLeer").hidden = zeilen.length > 0;
 }
@@ -300,11 +300,11 @@ function speichern() { speicher.schreib("arduino-labor-" + L.B.id, { teile: L.te
 const hw = {
   pinNetz: (p) => pinNetz(L.B, p),
   setzePin(netz, z) {
-    if (netz === "LED_INTERN") { L.ledIntern = z.modus === "OUTPUT" && z.wert; L.pinZustand.LED_INTERN = z; planeAnzeige(); return; }
+    if (netz === "LED_INTERN") { L.ledIntern = z.modus === "OUTPUT" && (L.B.leds.Llow ? !z.wert || z.pwm != null : z.wert); L.pinZustand.LED_INTERN = z; planeAnzeige(); return; }
     L.pinZustand[netz] = { ...z }; rechnen();
   },
   liesPin(netz) {
-    if (netz === "LED_INTERN") return L.ledIntern ? 1 : 0;
+    if (netz === "LED_INTERN") return L.pinZustand.LED_INTERN?.wert ? 1 : 0;
     const u = L.ergebnis?.spannung(netz);
     if (u == null) return null;
     return u > vcc() * 0.6 ? 1 : u < vcc() * 0.3 ? 0 : Math.random() < 0.5 ? 1 : 0;

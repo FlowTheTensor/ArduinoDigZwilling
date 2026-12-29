@@ -95,3 +95,9 @@ test("alter Taster mit 2 Beinen funktioniert weiter", () => {
   assert.equal(r(new Set()), null);
   assert.ok(r(new Set(["t"])) > 4.9);
 });
+
+test("Beispiel Blink schaltet die eingebaute LED passend zum Board", () => {
+  const an = (id) => /digitalWrite\(LED_BUILTIN, (\w+)\);\s*\/\/ LED an/.exec(beispiele(BOARDS.find((b) => b.id === id))[0].code)[1];
+  assert.equal(an("unoq"), "LOW");
+  ["uno", "mega", "nano"].forEach((id) => assert.equal(an(id), "HIGH"));
+});

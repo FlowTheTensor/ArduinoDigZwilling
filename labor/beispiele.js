@@ -19,6 +19,9 @@ export function beispiele(B) {
     led(`b:${spalte + 4}:g`, `b:${spalte + 5}:g`, farbe),
     k(`b:${spalte + 5}:j`, `r:o-:${spalte + 5}`, "schwarz"),
   ];
+  // Beim UNO Q leuchtet die eingebaute LED bei LOW
+  const low = !!B.leds.Llow, AN = low ? "LOW" : "HIGH", AUS = low ? "HIGH" : "LOW";
+  const pegel = (p, text) => `digitalWrite(LED_BUILTIN, ${p});`.padEnd(35) + `// ${text}`;
   const lp = B.leds.ledPin && B.pins.find((p) => p.key === B.leds.ledPin);
   const liste = [
     {
@@ -30,9 +33,9 @@ void setup() {
 }
 
 void loop() {
-  digitalWrite(LED_BUILTIN, HIGH);   // LED an
+  ${pegel(AN, low ? "LED an (beim UNO Q leuchtet sie bei LOW)" : "LED an")}
   delay(1000);                       // 1 Sekunde warten
-  digitalWrite(LED_BUILTIN, LOW);    // LED aus
+  ${pegel(AUS, "LED aus")}
   delay(1000);
 }
 `,
@@ -94,7 +97,7 @@ void setup() {
 
 void loop() {
   int zustand = digitalRead(TASTER);
-  digitalWrite(LED_BUILTIN, zustand);
+  digitalWrite(LED_BUILTIN, ${low ? "!zustand);   // die LED leuchtet bei LOW" : "zustand);"}
   if (zustand == HIGH) {
     Serial.println("gedrueckt");
     delay(200);
@@ -116,9 +119,9 @@ void setup() {
 
 void loop() {
   if (digitalRead(TASTER) == LOW) {
-    digitalWrite(LED_BUILTIN, HIGH);
+    digitalWrite(LED_BUILTIN, ${AN});
   } else {
-    digitalWrite(LED_BUILTIN, LOW);
+    digitalWrite(LED_BUILTIN, ${AUS});
   }
 }
 `,

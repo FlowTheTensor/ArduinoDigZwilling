@@ -214,7 +214,7 @@ export function baueBoard(B, gruppe, ursprung = { x: 0, y: 0 }, mitte = { x: B.w
       case "schild": q(x1, x2, y1, y2, 0, 1.8, M.metall); break;
       case "loetbruecke": q(x1, x2, y1, y2, 0, 0.05, M.gold); break;
       case "led": {
-        const matrix = /^D27\d{3}$/.test(t.ref);
+        const matrix = /^D27[01]\d{2}$/.test(t.ref);
         const m = mat(matrix ? 0x6d6f66 : 0xa8a89a, { emissive: 0xffc531, emissiveIntensity: 0, roughness: 0.3 });
         const e = matrix ? Math.min(w, h) * 0.22 : 0.1;
         q(x1 + e, x2 - e, y1 + e, y2 - e, 0, matrix ? 0.35 : 0.55, m);
