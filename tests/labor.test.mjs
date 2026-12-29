@@ -156,3 +156,9 @@ test("Steckbrett-Größe: mehr Spalten, Spalte 1 bleibt an ihrem Platz", () => {
   assert.ok(b.rahmen.x2 > a.rahmen.x2);
   assert.deepEqual(b.basisRahmen, a.rahmen);
 });
+
+test("Beispiel Blink schaltet die eingebaute LED passend zum Board", () => {
+  const an = (id) => /digitalWrite\(LED_BUILTIN, (\w+)\);\s*\/\/ LED an/.exec(beispiele(BOARDS.find((b) => b.id === id))[0].code)[1];
+  assert.equal(an("unoq"), "LOW");
+  ["uno", "mega", "nano"].forEach((id) => assert.equal(an(id), "HIGH"));
+});

@@ -712,6 +712,7 @@ def unoq():
         m = re.match(r'^D27(\d{3})$', k)
         if m and int(m.group(1)) <= 104: ov[k] = (f"LED-Matrix: LED {int(m.group(1))}", "Eine von 104 LEDs der 8 × 13-Matrix. Der Mikrocontroller steuert sie per Charlieplexing – mit wenigen Pins sehr viele LEDs.")
         if re.match(r'^D27[34]0[12]$', k): ov[k] = ("RGB-LED", "Dreifarbige Status-LED (rot, grün, blau). Zwei gehören zum Linux-Prozessor, zwei zum Mikrocontroller.")
+        if k == 'D27401': ov[k] = ("LED_BUILTIN (RGB-LED 3)", "Dreifarbige LED 3 am Mikrocontroller (rot PH10, grün PH11, blau PH12). Der rote Teil ist LED_BUILTIN. Achtung: Er leuchtet bei LOW.")
         if re.match(r'^Q270[789]$', k): ov[k] = ("Transistor (LED-Treiber, Unterseite)", "Schaltet die Farben einer RGB-LED.")
 
     def typ(ref, c):
@@ -736,7 +737,7 @@ def unoq():
         status='STM32U585 + QRB2210 · 3,3 V', farbe='#13343f',
         w=68.58, h=53.34, umriss=[[1, 0], [65.04, 0], [66.04, 1], [66.04, 2.54], [68.58, 5.08], [68.58, 37.85], [66.04, 40.39], [66.04, 51.82], [64.52, 53.34], [1, 53.34], [0, 52.34], [0, 1], [1, 0]],
         loecher=[[66.04, 35.56, 3.2], [66.04, 7.62, 3.2], [15.24, 50.8, 3.2], [13.97, 2.54, 3.2]],
-        pins=pins, parts=parts, aufdruck=[["UNO Q", 33, 46.5, 3.0, 800]], leds=dict(),
+        pins=pins, parts=parts, aufdruck=[["UNO Q", 33, 46.5, 3.0, 800]], leds=dict(L='D27401', Lfarbe='#ff3b30', Llow=True),  # Llow: leuchtet bei LOW
         ports={k: ports[k] for k in sorted(ports)},
         busse=dict(uart=dict(pins=['D0', 'D1'], rollen={'D0': 'RX – empfangen', 'D1': 'TX – senden'}, tx=['D1'], rx=['D0'], serial='Serial1'),
                    i2c=dict(pins=['SDA', 'SCL', 'A4', 'A5', 'QW-SDA', 'QW-SCL'], rollen={'SDA': 'SDA – Daten (I2C2)', 'SCL': 'SCL – Takt (I2C2)', 'A4': 'SDA (I2C3)', 'A5': 'SCL (I2C3)', 'QW-SDA': 'SDA (I2C4)', 'QW-SCL': 'SCL (I2C4)'},
